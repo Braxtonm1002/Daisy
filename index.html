@@ -35,14 +35,24 @@ footer{background:var(--soil);padding:10px 14px calc(12px + env(safe-area-inset-
 .speed{color:var(--paper);font-size:14px;display:grid;gap:4px}
 .speed input{width:120px;height:26px;margin:0;accent-color:var(--yolk)}
 #say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[hidden]{display:none!important}
+#levels{display:flex;gap:6px}
+#levels button[aria-pressed=true]{background:var(--yolk)}
+#status{flex:1 1 260px;margin:0;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:17px;line-height:1.2;background:#fff6dfe6;border-radius:12px;padding:6px 14px}
+#check{background:#7ed36b;border-radius:16px;min-height:54px;padding:4px 20px 0;font-size:20px;font-weight:800}
+#check:disabled{background:#8a6a5c;color:#e8d5c4;cursor:default}
+@media(min-width:561px) and (max-width:1150px) and (min-height:481px){.packets{flex-wrap:wrap;justify-content:center}}
 @media(max-width:560px){
+ .tools{gap:5px}.tools button{padding:3px 9px 0;font-size:14px}
+ #status{flex-basis:100%;min-height:50px;font-size:16px}
+ #play,#check{font-size:17px;padding:4px 12px 0;min-width:0}
  header{padding-left:10px;padding-right:10px;justify-content:center}
  footer{padding-left:10px;padding-right:10px}
- .packets{gap:5px;width:100%}.packet{flex:1;width:auto;min-width:0;font-size:13px}.packet canvas{width:42px;height:42px}
+ .packets{gap:9px 5px;width:100%;flex-wrap:wrap;justify-content:center}.packet{flex:none;width:calc(20% - 4px);min-width:0;font-size:13px}.packet canvas{width:42px;height:42px}
 }
 @media(max-height:480px){
- .packet canvas{width:32px;height:32px;margin-top:4px}.packet{width:56px;font-size:12px}
- #play{min-height:46px;min-width:150px;font-size:17px;padding:3px 12px 0}footer{padding-top:9px;padding-bottom:6px;flex-wrap:nowrap;gap:12px}.speed input{width:80px}
+ .packet canvas{width:32px;height:32px;margin-top:4px}.packets{gap:4px}.packet{width:44px;font-size:11px}#check{min-height:46px;font-size:17px;padding:3px 12px 0}.bee{gap:10px}#status{font-size:15px}
+ #play{min-height:46px;min-width:0;font-size:16px;padding:3px 12px 0}footer{padding-top:9px;padding-bottom:6px;flex-wrap:nowrap;gap:12px}.speed input{width:80px}
  .sign input{font-size:18px}
 }
 @media(prefers-reduced-motion:reduce){.packet{transition:none}}
@@ -53,17 +63,24 @@ footer{background:var(--soil);padding:10px 14px calc(12px + env(safe-area-inset-
  <canvas id="garden" tabindex="0" role="application" aria-label="Garden. Use the arrow keys to move, Enter to plant or hear a flower, Delete to pick it."></canvas>
  <header>
   <div class="sign"><input id="name" maxlength="22" placeholder="Name your garden" aria-label="Garden name" autocomplete="off" spellcheck="false"></div>
-  <div class="tools">
+  <div class="tools" id="gardenTools">
+   <button id="toGame">Song game</button>
    <button id="night">Night</button>
    <button id="surprise">Surprise me</button>
    <button id="clear">Clear</button>
   </div>
+  <div class="tools" id="gameTools" hidden>
+   <button id="back">Back</button>
+   <div id="levels" role="group" aria-label="Level"></div>
+  </div>
+  <p id="status" role="status" hidden></p>
  </header>
 </main>
 <footer>
  <div class="packets" id="packets" role="group" aria-label="Seeds"></div>
  <div class="bee">
   <button id="play">Wake the bee</button>
+  <button id="check" hidden disabled>Check mine</button>
   <label class="speed">Bee speed<input id="speed" type="range" min="70" max="190" value="115"></label>
  </div>
 </footer>
@@ -73,24 +90,41 @@ footer{background:var(--soil);padding:10px 14px calc(12px + env(safe-area-inset-
 const $=id=>document.getElementById(id), TAU=Math.PI*2;
 const cv=$('garden'), cx=cv.getContext('2d');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const COLS=16, ROWS=10, PENTA=[0,2,4,7,9], NOTES=['C','D','E','G','A'];
+let COLS=16; const ROWS=10, PENTA=[0,2,4,7,9], NOTES=['C','D','E','G','A'];
 const KINDS={
  daisy:{name:'Daisy',c:'#fff',petal:'#ffffff'},
  tulip:{name:'Tulip',c:'#ee5d86',petal:'#ee5d86'},
  sunny:{name:'Sunny',c:'#f7a81b',petal:'#ffbf1f'},
  bell:{name:'Bell',c:'#7d6be0',petal:'#8f7df0'},
  mushy:{name:'Mushy',c:'#e8503a',petal:'#e8503a'},
+ rose:{name:'Rose',c:'#ff9e6b',petal:'#ff9e6b'},
+ cactus:{name:'Cactus',c:'#3fa36b',petal:'#ff7fb0'},
+ berry:{name:'Berry',c:'#d92546',petal:'#d92546'},
+ puff:{name:'Puff',c:'#a9b8e8',petal:'#eef2ff'},
 };
 const KEYS=Object.keys(KINDS);
 let flowers=[], bits=[], tool='daisy', night=0, isNight=false, hover=null, cursor=null, drag=null, undo=null;
 let W=0,H=0,top0=0,R=20,dayBg,nightBg;
 
+/* ---------- song game state (null while in the garden) ---------- */
+const LEVELS=[
+ {name:'Seedling',kinds:['sunny','mushy','daisy'],fixed:{sunny:1,mushy:4,daisy:8},bpm:75,tip:'Listen, then plant the 5 sounds you hear.'},
+ {name:'Sprout',kinds:['tulip','mushy','bell'],rows:[1,5,9],bpm:80,tip:'Listen, then plant each sound low, middle or high.'},
+ {name:'Bloom',kinds:['daisy','sunny','mushy','rose','berry','puff'],rows:[1,3,5,7,9],bpm:85,tip:'6 plants and 5 heights. Listen closely!'},
+ {name:'Wild',kinds:KEYS,rows:[0,1,2,3,4,5,6,7,8,9],bpm:90,tip:'Every plant, every height. Good luck!'},
+];
+let G=null; const won=[0,0,0,0];
+const snap=(r,k=tool)=>!G?r:G.L.fixed?G.L.fixed[k]:G.L.rows.reduce((a,b)=>Math.abs(b-r)<Math.abs(a-r)?b:a);
+const locked=c=>!!(G&&G.marks[c]&&G.marks[c].ok);
+
 /* ---------- saving ---------- */
 const KEY='singing-garden';
-function save(){try{localStorage.setItem(KEY,JSON.stringify({f:flowers.map(f=>[f.c,f.r,f.k]),n:$('name').value,night:isNight,bpm:+$('speed').value}))}catch{}}
+function save(){const flowers=G?G.garden:planted();try{localStorage.setItem(KEY,JSON.stringify({f:flowers.map(f=>[f.c,f.r,f.k]),n:$('name').value,won,night:isNight,bpm:+$('speed').value}))}catch{}}
+const planted=()=>flowers;
 function make(c,r,k,delay=0){return{c,r,k,born:performance.now()+delay,sing:-9999,seed:Math.random()*9,y:null}}
 function load(){
  let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(s&&Array.isArray(s.won))s.won.forEach((n,i)=>{if(i<won.length&&n>0)won[i]=n|0});
  if(s&&Array.isArray(s.f)){
   flowers=s.f.filter(a=>KINDS[a[2]]&&a[0]>=0&&a[0]<COLS&&a[1]>=0&&a[1]<ROWS).map((a,i)=>make(...a,i*35));
   $('name').value=s.n||'';isNight=!!s.night;night=+isNight;if(s.bpm)$('speed').value=s.bpm;
@@ -120,12 +154,28 @@ function tone(type,f,t,a,d,v,bend){
  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d);
  o.connect(g).connect(master);o.start(t);o.stop(t+a+d+.05);
 }
+let hiss;
+function shake(t,d,v){
+ if(!hiss){hiss=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate);const a=hiss.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
+ const n=ac.createBufferSource(),h=ac.createBiquadFilter(),g=ac.createGain();n.buffer=hiss;h.type='highpass';h.frequency.value=5000;
+ g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);n.connect(h).connect(g).connect(master);n.start(t);n.stop(t+d);
+}
+function pluck(f,t,d,v){
+ const o=ac.createOscillator(),l=ac.createBiquadFilter(),g=ac.createGain();o.type='sawtooth';o.frequency.value=f;
+ l.type='lowpass';l.Q.value=3;l.frequency.setValueAtTime(f*8,t);l.frequency.exponentialRampToValueAtTime(f*1.1,t+d*.5);
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+ o.connect(l).connect(g).connect(master);o.start(t);o.stop(t+d+.05);
+}
 function note(f,t=ac.currentTime){
  const midi=60+12*Math.floor(f.r/5)+PENTA[f.r%5], hz=m=>440*2**((m-69)/12), p=hz(midi);
  if(f.k==='daisy'){tone('sine',p,t,.004,.9,.3);tone('sine',p*4,t,.002,.25,.06)}
  if(f.k==='tulip'){tone('triangle',p,t,.05,.5,.3);tone('sine',p*2,t,.06,.4,.05)}
  if(f.k==='sunny'){tone('triangle',p/2,t,.01,.75,.5);tone('sine',p/4,t,.01,.6,.3)}
  if(f.k==='bell'){tone('sine',p*2,t,.002,1.3,.15);tone('sine',p*5.4,t,.002,.4,.035)}
+ if(f.k==='rose')pluck(p,t,.9,.3);                                   // guitar
+ if(f.k==='cactus'){tone('sine',p*2,t,.001,.09,.4);shake(t,.12,.3)}   // woodblock and shaker
+ if(f.k==='berry'){tone('square',p,t,.004,.16,.13)}                  // video game beep
+ if(f.k==='puff')[1,1.5,2].forEach((m,i)=>tone('sine',p*m,t+i*.075,.004,.35,.2)); // sparkle
  if(f.k==='mushy'){tone('sine',p/2,t,.003,.24,.65,.45);tone('triangle',p*1.5,t,.001,.06,.12)}
 }
 function sing(f){
@@ -137,37 +187,42 @@ function sing(f){
 
 /* ---------- the bee is the playhead ---------- */
 const bee={on:false,start:0,step:0,next:0,x:.5,y:200,queue:[]};
-const beat=()=>60/+$('speed').value;
+const beat=()=>60/(G?G.L.bpm:+$('speed').value);
 function toggle(){
- audio();bee.on=!bee.on;$('play').textContent=bee.on?'Let the bee rest':'Wake the bee';
+ audio();bee.once=null;bee.on=!bee.on;$('play').textContent=bee.on?'Let the bee rest':'Wake the bee';
  if(bee.on){bee.step=0;bee.next=ac.currentTime+.45;bee.queue=[];bee.hit=null}
 }
 function runBee(now){
  if(!bee.on||ac.state!=='running')return;
  const t=ac.currentTime,b=beat();
- if(bee.next<t-.2)bee.next=t+.05;               // tab was asleep
- while(bee.next<t+.1){
-  for(const f of flowers)if(f.c===bee.step&&f!==(drag&&drag.f))note(f,Math.max(bee.next,t));
-  bee.queue.push({s:bee.step,t:bee.next});bee.step=(bee.step+1)%COLS;bee.next+=b;
+ if(bee.next<t-.2&&!(bee.once&&bee.step>=COLS))bee.next=t+.05;               // tab was asleep
+ const src=bee.once==='target'?G.target:flowers;
+ while(bee.next<t+.1&&!(bee.once&&bee.step>=COLS)){
+  for(const f of src)if(f.c===bee.step&&f!==(drag&&drag.f))note(f,Math.max(bee.next,t));
+  bee.queue.push({s:bee.step,t:bee.next});bee.step=bee.once?bee.step+1:(bee.step+1)%COLS;bee.next+=b;
  }
- while(bee.queue.length&&bee.queue[0].t<=t){const q=bee.queue.shift();for(const f of flowers)if(f.c===q.s){sing(f);bee.hit=q.t}}
+ while(bee.queue.length&&bee.queue[0].t<=t){const q=bee.queue.shift();
+  for(const f of src)if(f.c===q.s){bee.hit=q.t;if(bee.once==='target')G.ping[q.s]=now;else sing(f)}
+  if(bee.once==='check')judge(q.s)}
  let p=bee.step-(bee.next-t)/b;                 // fractional column
+ if(bee.once){bee.x=p+.5;if(p>COLS+.1)passDone();return}
  bee.x=((p+.5)%COLS+COLS)%COLS;
 }
 function beeTarget(){
+ if(G&&bee.once!=='check')return G.y-R*1.6;
  if(!bee.on)return H*.8-R*2;
  const c=bee.x-.5;
- for(let i=0;i<4;i++){const k=Math.ceil(c-.15)+i,fs=flowers.filter(f=>f.c===((k%COLS)+COLS)%COLS&&f.k!=='sunny'&&f.k!=='mushy');if(fs.length)return rowY(Math.max(...fs.map(f=>f.r)))-R*1.5}
+ for(let i=0;i<4;i++){const k=Math.ceil(c-.15)+i,fs=flowers.filter(f=>f.c===((k%COLS)+COLS)%COLS&&!['sunny','mushy','cactus'].includes(f.k));if(fs.length)return rowY(Math.max(...fs.map(f=>f.r)))-R*1.5}
  const low=flowers.filter(f=>f.c===((Math.ceil(c)%COLS)+COLS)%COLS);
  return low.length?rowY(low[0].r)-R*1.7:H*.45;
 }
 
 /* ---------- geometry ---------- */
-const colX=c=>(c+.5)*W/COLS, rowY=r=>{const b=H*.86-R*2.1,t=top0+R*1.7;return b-(b-t)*r/(ROWS-1)};
+const colX=c=>(c+.5)*W/COLS, rowY=r=>{const b=H*.86-R*2.1,t=top0+R*(G?1.1:1.7);return b-(b-t)*r/(ROWS-1)};
 const ground=x=>H*.87+Math.sin(x/W*5+.6)*H*.022;
 function cell(x,y){
  const c=Math.max(0,Math.min(COLS-1,Math.floor(x/W*COLS)));
- const r=Math.max(0,Math.min(ROWS-1,Math.round((rowY(0)-y)/(rowY(0)-rowY(1)))));return{c,r};
+ const r=Math.max(0,Math.min(ROWS-1,Math.round((rowY(0)-y)/(rowY(0)-rowY(1)))));return{c,r:snap(r)};
 }
 const at=(c,r)=>flowers.find(f=>f.c===c&&f.r===r);
 function hit(x,y){
@@ -199,8 +254,10 @@ function paintBg(n){
  for(let i=0;i<W/5;i++){const x=q()*W,y=ground(x)+q()*H*.12-H*.01,h=5+q()*9;g.strokeStyle=n?(q()>.5?'#2e4870':'#1d2d4c'):(q()>.5?'#68b257':'#3f8742');g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x,y-h*.6,x+(q()-.5)*8,y-h);g.stroke()}
  return c;
 }
+const skyTop=()=>top0;
 function skyBits(now){
  const s=Math.min(W,H)*.075,x=W*.84,rise=(H*.7);
+ const top0=G?G.y-R*2.9:skyTop();
  const yS=top0+s*1.55+night*rise, yM=top0+s*1.55+(1-night)*rise;
  if(night<.98){cx.save();cx.translate(x,yS);cx.globalAlpha=1-night;
   cx.save();cx.rotate(calm?0:now/9000);cx.fillStyle='#ffd95e';for(let i=0;i<12;i++){cx.rotate(TAU/12);cx.beginPath();cx.moveTo(-s*.2,-s*1.08);cx.lineTo(0,-s*1.42);cx.lineTo(s*.2,-s*1.08);cx.fill()}cx.restore();
@@ -236,6 +293,20 @@ function head(g,k,r,o){
  if(k==='bell'){g.fillStyle='#6a58cf';g.beginPath();g.ellipse(0,r*.66,r*.78,r*.2,0,0,TAU);g.fill();
   g.fillStyle='#8f7df0';g.beginPath();g.moveTo(0,-r*.95);g.bezierCurveTo(-r*.85,-r*.95,-r*.55,r*.2,-r*1.0,r*.62);for(let i=0;i<4;i++){const a=-1+i*.5;g.quadraticCurveTo(r*(a+.25),r*1.05,r*(a+.5),r*.62)}g.bezierCurveTo(r*.55,r*.2,r*.85,-r*.95,0,-r*.95);g.fill();
   g.fillStyle='#4e9a48';g.beginPath();g.ellipse(0,-r*.92,r*.34,r*.16,0,0,TAU);g.fill();face(g,0,r*.08,r*.66,{...o,dark:'#271a66',blush:'#ffb0dc'})}
+ if(k==='rose'){g.fillStyle='#f0804a';for(let i=0;i<7;i++){const a=i*TAU/7;g.beginPath();g.arc(Math.cos(a)*r*.6,Math.sin(a)*r*.6,r*.42,0,TAU);g.fill()}
+  g.fillStyle='#ff9e6b';for(let i=0;i<6;i++){const a=i*TAU/6+.3;g.beginPath();g.arc(Math.cos(a)*r*.42,Math.sin(a)*r*.42,r*.4,0,TAU);g.fill()}
+  g.fillStyle='#ffc09a';g.beginPath();g.arc(0,0,r*.58,0,TAU);g.fill();g.strokeStyle='#f0804a';g.lineWidth=r*.07;g.lineCap='round';g.beginPath();g.arc(0,-r*.42,r*.13,2.6,7.4);g.arc(0,-r*.38,r*.26,.6,2.9);g.stroke();face(g,0,r*.1,r*.58,o)}
+ if(k==='cactus'){g.strokeStyle='#3fa36b';g.lineCap=g.lineJoin='round';g.lineWidth=r*.36;for(const m of[-1,1]){g.beginPath();g.moveTo(m*r*.4,r*(m>0?.3:.45));g.lineTo(m*r*.86,r*(m>0?.3:.45));g.lineTo(m*r*.86,r*(m>0?-.25:-.02));g.stroke()}
+  g.fillStyle='#4db97c';g.beginPath();g.roundRect(-r*.56,-r*.82,r*1.12,r*1.8,r*.54);g.fill();
+  g.strokeStyle='#dff5d0';g.lineWidth=r*.055;for(const[x,y]of[[-.3,-.5],[.3,-.48],[-.32,.66],[.3,.7],[0,.62]]){g.beginPath();g.moveTo(r*x-r*.06,r*y-r*.08);g.lineTo(r*x,r*y);g.lineTo(r*x+r*.06,r*y-r*.08);g.stroke()}
+  g.save();g.translate(0,-r*.86);petal(5,r*.34,r*.12,'#ff7fb0');g.fillStyle='#ffd95e';g.beginPath();g.arc(0,0,r*.1,0,TAU);g.fill();g.restore();face(g,0,r*.08,r*.62,{...o,dark:'#123d2a'})}
+ if(k==='berry'){g.fillStyle='#d92546';g.beginPath();g.moveTo(0,r*1.05);g.bezierCurveTo(-r*.7,r*.8,-r*1.15,-r*.1,-r*.8,-r*.55);g.bezierCurveTo(-r*.5,-r*.85,r*.5,-r*.85,r*.8,-r*.55);g.bezierCurveTo(r*1.15,-r*.1,r*.7,r*.8,0,r*1.05);g.fill();
+  g.fillStyle='#ffe08a';for(const[x,y]of[[-.68,-.12],[.68,-.12],[-.45,.52],[.45,.52],[0,.8],[-.3,-.36],[.3,-.36]]){g.beginPath();g.ellipse(x*r,y*r,r*.045,r*.075,0,0,TAU);g.fill()}
+  g.fillStyle='#4e9a48';for(let i=-2;i<=2;i++){g.save();g.translate(0,-r*.74);g.rotate(i*.62+Math.PI);g.beginPath();g.ellipse(0,-r*.24,r*.15,r*.36,0,0,TAU);g.fill();g.restore()}
+  face(g,0,r*.12,r*.68,{...o,dark:'#4a0718',blush:'#ff9aa8'})}
+ if(k==='puff'){g.fillStyle='#ffffff66';g.beginPath();g.arc(0,0,r*1.05,0,TAU);g.fill();
+  for(const[n,l,of]of[[18,1.08,0],[14,.8,.12]])for(let i=0;i<n;i++){const a=of+i*TAU/n,x=Math.cos(a)*r*l,y=Math.sin(a)*r*l;g.strokeStyle='#8d9cd0';g.lineWidth=r*.035;g.beginPath();g.moveTo(0,0);g.lineTo(x,y);g.stroke();g.fillStyle=l>1?'#fff':'#e3e9ff';g.beginPath();g.arc(x,y,r*.12,0,TAU);g.fill()}
+  g.fillStyle='#c9d3fa';g.beginPath();g.arc(0,0,r*.54,0,TAU);g.fill();face(g,0,0,r*.56,{...o,dark:'#2f3666'})}
  if(k==='mushy'){g.fillStyle='#fff0d6';g.beginPath();g.roundRect(-r*.5,-r*.2,r,r*1.15,r*.36);g.fill();
   g.fillStyle='#e8503a';g.beginPath();g.moveTo(-r*1.05,r*.02);g.bezierCurveTo(-r*1.0,-r*1.35,r*1.0,-r*1.35,r*1.05,r*.02);g.quadraticCurveTo(0,r*.28,-r*1.05,r*.02);g.fill();
   g.fillStyle='#fff6e4';[[-.55,-.32,.17],[.02,-.66,.2],[.58,-.3,.15],[.05,-.14,.12]].forEach(a=>{g.beginPath();g.ellipse(a[0]*r,a[1]*r,a[2]*r,a[2]*r*.85,0,0,TAU);g.fill()});face(g,0,r*.5,r*.56,o)}
@@ -249,8 +320,8 @@ function pose(f,now){
 }
 function stem(f,p){
  if(p.g<=0)return;const off=(f.seed%1-.5)*R*.9;
- cx.lineCap='round';const m=f.k==='mushy';
- cx.strokeStyle=m?'#f3dfbd':['#3f8a43','#4b9947','#357c45'][Math.floor(f.seed)%3];cx.lineWidth=m?R*.42:Math.max(2.5,R*.17);
+ cx.lineCap='round';const m=f.k==='mushy'||f.k==='cactus';
+ cx.strokeStyle=m?(f.k==='cactus'?'#3fa36b':'#f3dfbd'):['#3f8a43','#4b9947','#357c45'][Math.floor(f.seed)%3];cx.lineWidth=m?R*.42:Math.max(2.5,R*.17);
  const ly=p.gy-(p.gy-p.hy)*.42,bx=p.x+off;
  cx.beginPath();cx.moveTo(p.x+off*.4,p.gy+R*.3);cx.quadraticCurveTo(bx,ly,p.hx,p.hy+R*.35);cx.stroke();
  if(!m&&p.gy-p.hy>R*2.6){cx.fillStyle=cx.strokeStyle;for(const s of[-1,1]){cx.save();cx.translate((p.x+off*.4)*.33+bx*.45+p.hx*.22,ly+(s>0?R*.35:0));cx.rotate(s*.85);cx.beginPath();cx.ellipse(0,-R*.52,R*.17,R*.5,0,0,TAU);cx.fill();cx.restore()}}
@@ -265,7 +336,7 @@ function mallet(r){
  if(bee.on&&!calm){
   const t=ac.currentTime,q=bee.queue[0];
   down=Math.max(0,1-(t-(bee.hit??-9))/.2);
-  if(q&&flowers.some(f=>f.c===q.s))down=Math.max(down,1-(q.t-t)/.09);
+  if(q&&(bee.once==='target'||flowers.some(f=>f.c===q.s)))down=Math.max(down,1-(q.t-t)/.09);
  }
  cx.save();cx.translate(r*.88,r*.46);cx.rotate(bee.on?-.8+down*2.6:.3);
  cx.lineCap='round';cx.strokeStyle='#8a4b2a';cx.lineWidth=r*.13;cx.beginPath();cx.moveTo(0,0);cx.lineTo(r*1.15,0);cx.stroke();
@@ -275,10 +346,10 @@ function mallet(r){
 }
 function drawBee(now){
  const ty=beeTarget();
- if(!bee.on&&ac)bee.x+=(1.2-bee.x)*.04;
+ if(!bee.on&&ac)bee.x+=((G?.4:1.2)-bee.x)*.04;
  bee.y+=(ty-bee.y)*(bee.on?.13:.06);
  const y=bee.y+(calm?0:Math.sin(now/(bee.on?130:600))*R*.13),r=Math.max(R*.8,13);
- for(const x of[bee.x*W/COLS,bee.x*W/COLS-W,bee.x*W/COLS+W]){
+ for(const x of G?[bee.x*W/COLS]:[bee.x*W/COLS,bee.x*W/COLS-W,bee.x*W/COLS+W]){
   if(x<-r*3||x>W+r*3)continue;
   cx.save();cx.translate(x,y);
   if(night>0){cx.globalAlpha=night*.3;const g=cx.createRadialGradient(0,0,0,0,0,r*4);g.addColorStop(0,'#fff3a0');g.addColorStop(1,'#fff3a000');cx.fillStyle=g;cx.beginPath();cx.arc(0,0,r*4,0,TAU);cx.fill();cx.globalAlpha=1}
@@ -304,7 +375,7 @@ function frame(now){
  night=calm?+isNight:Math.max(0,Math.min(1,night+(isNight?.022:-.022)));
  runBee(now);
  if(night<1)cx.drawImage(dayBg,0,0,W,H);if(night>0){cx.globalAlpha=night;cx.drawImage(nightBg,0,0,W,H);cx.globalAlpha=1}
- skyBits(now);
+ skyBits(now);if(G)drawGuides();
  const list=flowers.map(f=>[f,pose(f,now)]).sort((a,b)=>b[0].r-a[0].r);
  list.forEach(([f,p])=>stem(f,p));
  // front lip of grass hides the stem ends
@@ -312,10 +383,10 @@ function frame(now){
  const spot=cursor||(hover&&!drag&&!hit(hover.x,hover.y)?cell(hover.x,hover.y):null);
  if(spot){
   const x=colX(spot.c),y=rowY(spot.r);
-  if(tool!=='pick'&&!at(spot.c,spot.r)){cx.save();cx.globalAlpha=.5;cx.translate(x,y);head(cx,tool,R,{sleep:isNight});cx.restore()}
+  if(tool!=='pick'&&!at(spot.c,spot.r)&&!locked(spot.c)&&!(G&&bee.once==='check')){cx.save();cx.globalAlpha=.5;cx.translate(x,y);head(cx,tool,R,{sleep:isNight});cx.restore()}
   if(cursor){cx.strokeStyle='#fff';cx.lineWidth=4;cx.beginPath();cx.arc(x,y,R*1.35,0,TAU);cx.stroke();cx.strokeStyle='#1b6fd0';cx.lineWidth=2;cx.stroke()}
  }
- drawBits();drawBee(now);
+ if(G)drawMarks(now);drawBits();drawBee(now);
 }
 
 /* ---------- doing things ---------- */
@@ -330,6 +401,7 @@ cv.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button)return;cursor=null;const p=pos(e),f=hit(p.x,p.y);
  document.activeElement===$('name')&&$('name').blur();
  if(tool==='pick'){if(f)pick(f);drag={pick:true}}
+ else if(G){const q=cell(p.x,p.y);tapGame(q.c,q.r,p)}
  else if(f){audio();note(f);sing(f);drag={f,p}}
  else{const q=cell(p.x,p.y),n=plant(q.c,q.r);drag=n?{f:n,p}:null}
  cv.setPointerCapture(e.pointerId);
@@ -340,21 +412,23 @@ cv.addEventListener('pointermove',e=>{
  if(drag.pick){const f=hit(p.x,p.y);if(f)pick(f);return}
  if(!drag.moved&&Math.hypot(p.x-drag.p.x,p.y-drag.p.y)<10)return;drag.moved=true;
  const q=cell(p.x,p.y),f=drag.f;
+ if(G){if(bee.once==='check')return;q.c=f.c;q.r=snap(q.r,f.k);if(q.r!==f.r){f.r=q.r;note(f);sing(f);touched(f.c)}return}
  if((q.c!==f.c||q.r!==f.r)&&!at(q.c,q.r)){f.c=q.c;f.r=q.r;note(f);sing(f);changed()}
 });
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>{if(e.isPrimary)drag=null});
 cv.addEventListener('pointerleave',()=>hover=null);
-cv.addEventListener('focus',()=>{if(cv.matches(':focus-visible'))cursor={c:0,r:4}});
+cv.addEventListener('focus',()=>{if(cv.matches(':focus-visible'))cursor={c:0,r:snap(4)}});
 cv.addEventListener('blur',()=>cursor=null);
 cv.addEventListener('keydown',e=>{
  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
- if(!cursor)cursor={c:0,r:4};const f=at(cursor.c,cursor.r);
- if(d){cursor.c=(cursor.c+d[0]+COLS)%COLS;cursor.r=Math.max(0,Math.min(ROWS-1,cursor.r+d[1]));const n=at(cursor.c,cursor.r);say(`Beat ${cursor.c+1}, note ${NOTES[cursor.r%5]}${n?', '+KINDS[n.k].name:''}`)}
+ if(!cursor)cursor={c:0,r:snap(4)};const f=at(cursor.c,cursor.r);
+ if(d){cursor.c=(cursor.c+d[0]+COLS)%COLS;if(G){const a=G.L.fixed?[snap(0)]:G.L.rows,i=a.indexOf(snap(cursor.r));cursor.r=a[Math.max(0,Math.min(a.length-1,i+d[1]))]}else cursor.r=Math.max(0,Math.min(ROWS-1,cursor.r+d[1]));const n=at(cursor.c,cursor.r);say(`Beat ${cursor.c+1}, note ${NOTES[cursor.r%5]}${n?', '+KINDS[n.k].name:''}`)}
+ else if(G){if(e.key!=='Enter'&&e.key!==' ')return;cursor.r=snap(cursor.r);tapGame(cursor.c,cursor.r);drag=null}
  else if(e.key==='Enter'||e.key===' '){if(tool==='pick'){f&&pick(f)}else if(f){audio();note(f);sing(f)}else plant(cursor.c,cursor.r)}
  else if(e.key==='Delete'||e.key==='Backspace'){f&&pick(f)}
  else return;e.preventDefault();
 });
-$('play').onclick=toggle;
+$('play').onclick=()=>G?(G.won?newSong():pass('target')):toggle();
 $('speed').oninput=save;$('name').oninput=save;
 $('name').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 function labelNight(){$('night').textContent=isNight?'Day':'Night'}
@@ -366,11 +440,11 @@ $('clear').onclick=()=>{
 $('surprise').onclick=()=>{
  const old=flowers,R1=n=>Math.floor(Math.random()*n),out=[],put=(c,r,k)=>{if(!out.some(f=>f.c===c&&f.r===r))out.push(make(c,r,k,c*45))};
  // a wandering tune, its first half echoed in the second, over a slow bass
- const lead=['daisy','tulip','bell'],ai=R1(3),a=lead[ai],b=lead[(ai+1+R1(2))%3];let r=5+R1(3);const phrase=[];
+ const lead=['daisy','tulip','bell','rose','berry','puff'],ai=R1(6),a=lead[ai],b=lead[(ai+1+R1(5))%6],drum=R1(2)?'mushy':'cactus';let r=5+R1(3);const phrase=[];
  for(let i=0;i<8;i++){r=Math.max(4,Math.min(9,r+R1(5)-2));phrase.push(i&&Math.random()<.28?null:r)}
  for(let c=0;c<16;c++){let v=phrase[c%8];if(v!=null){if(c>12)v=Math.max(4,v-1);put(c,c===15?5:v,c<8?a:b)}}
  const bass=[0,[2,3,4][R1(3)],[1,3][R1(2)],0];bass.forEach((v,i)=>put(i*4,v,'sunny'));
- const off=R1(2)?2:3;for(let c=off;c<16;c+=4)put(c,2+R1(2),'mushy');
+ const off=R1(2)?2:3;for(let c=off;c<16;c+=4)put(c,2+R1(2),drum);
  flowers=out;changed();if(old.length){undo=old;$('clear').textContent='Undo'}
  audio();if(!bee.on)toggle();else{bee.step=0;bee.next=ac.currentTime+.5;bee.queue=[]}
 };
@@ -383,7 +457,7 @@ for(const k of[...KEYS,'pick']){
  }else head(g,k,k==='daisy'||k==='sunny'?52:56,{});
  b.className='packet';b.style.setProperty('--c',k==='pick'?'#a5653a':k==='daisy'?'#9ccbe0':KINDS[k].c);b.setAttribute('aria-pressed',k===tool);
  b.append(c,k==='pick'?'Pick':KINDS[k].name);
- b.onclick=()=>{tool=k;for(const x of $('packets').children)x.setAttribute('aria-pressed',x===b);if(k!=='pick'){audio();note({k,r:5})}};
+ b.onclick=()=>{tool=k;for(const x of $('packets').children)x.setAttribute('aria-pressed',x===b);if(k!=='pick'){audio();note({k,r:snap(5,k)})}};b.dataset.k=k;
  $('packets').append(b);
 }
 function resize(){
@@ -391,9 +465,103 @@ function resize(){
  cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);
  top0=document.querySelector('header').getBoundingClientRect().bottom-b.top;
  R=Math.max(9,Math.min(W/COLS*.62,(H*.86-top0)/ROWS*.62,38));
+ if(G){const h=top0;R=Math.max(13,Math.min(W/COLS*.36,(H*.86-h)*.075,40));G.y=h+R*2.9;top0=h+R*3.5}
  dayBg=paintBg(false);nightBg=paintBg(true);bee.y=bee.y||H*.7;
 }
-load();labelNight();resize();new ResizeObserver(resize).observe($('stage'));bee.x=1.2;
+/* ---------- song game ---------- */
+const status=t=>$('status').textContent=t;
+function pass(kind){
+ audio();bee.on=true;bee.once=kind;bee.step=0;bee.next=ac.currentTime+.7;bee.queue=[];bee.hit=null;
+ if(kind==='check')G.tries++;refresh();
+}
+function passDone(){
+ const kind=bee.once;bee.on=false;bee.once=null;bee.x=-.6;
+ if(kind==='check'){
+  const n=G.marks.filter(m=>m&&m.ok).length;
+  if(n===COLS)win();
+  else{
+   const pitch=G.marks.some(m=>m&&m.dir),kindWrong=G.marks.some(m=>m&&m.kind);
+   status(`${n} of 5 right! `+[kindWrong&&'? means try another plant.',pitch&&'Arrows mean go higher or lower.'].filter(Boolean).join(' '));
+  }
+ }else if(!G.tries&&!flowers.length)status(G.L.tip);
+ refresh();
+}
+function judge(c){
+ const f=flowers.find(f=>f.c===c),t=G.target[c],kind=f.k!==t.k,dir=G.L.fixed?0:Math.sign(t.r-f.r);
+ G.marks[c]={ok:!kind&&!dir,kind,dir};
+}
+function win(){
+ G.won=true;won[G.i]++;save();
+ status(`You got it in ${G.tries} ${G.tries===1?'try':'tries'}! ${G.L.name} songs learned: ${won[G.i]}`);
+ [0,4,7,12].forEach((m,i)=>tone('sine',523.25*2**(m/12),ac.currentTime+i*.11,.004,.6,.22));
+ flowers.forEach(sing);
+ if(!calm)for(let i=0;i<70;i++){const f=flowers[i%flowers.length],a=Math.random()*TAU,v=1+Math.random()*3.5;bits.push({t:'petal',x:colX(f.c),y:rowY(f.r),vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,a,life:1.5,c:KINDS[KEYS[i%KEYS.length]].petal})}
+}
+function touched(c){if(G.marks[c])G.marks[c].old=true;refresh()}
+function tapGame(c,r,p){
+ audio();const f=flowers.find(f=>f.c===c);
+ if(f&&(locked(c)||bee.once==='check'||f.k===tool&&f.r===r)){note(f);sing(f);if(p&&!locked(c)&&!bee.once)drag={f,p};return}
+ if(bee.once==='check')return;
+ if(f)flowers=flowers.filter(x=>x!==f);
+ const n=make(c,snap(r),tool);flowers.push(n);note(n);sing(n);touched(c);if(p)drag={f:n,p};
+ say(`${KINDS[tool].name} planted in spot ${c+1}`);
+}
+function refresh(){
+ const busy=bee.once==='check';
+ $('play').textContent=!G?(bee.on?'Let the bee rest':'Wake the bee'):G.won?'Next song':'Hear the song';
+ $('play').disabled=!!G&&busy;$('check').hidden=!G||G.won;$('check').disabled=!G||busy||flowers.length<COLS;
+}
+function newSong(){
+ const L=G.L,any=a=>a[Math.floor(Math.random()*a.length)];
+ do G.target=Array.from({length:5},(_,c)=>{const k=any(L.kinds);return{c,k,r:L.fixed?L.fixed[k]:any(L.rows)}});
+ while(new Set(G.target.map(t=>t.k)).size<2||(L.rows&&new Set(G.target.map(t=>t.r)).size<2));
+ flowers=[];bits=[];drag=null;G.marks=[];G.ping=[];G.tries=0;G.won=false;status(L.tip);pass('target');
+}
+function choose(k){tool=k;for(const x of $('packets').children)x.setAttribute('aria-pressed',x.dataset.k===k)}
+function setLevel(i){
+ G.i=i;G.L=LEVELS[i];
+ [...$('levels').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ for(const x of $('packets').children)x.hidden=!G.L.kinds.includes(x.dataset.k);
+ choose(G.L.kinds[0]);cursor=null;newSong();resize();
+}
+function mode(game){
+ for(const id of['gameTools','status'])$(id).hidden=!game;
+ $('gardenTools').hidden=game;document.querySelector('.sign').hidden=game;document.querySelector('.speed').hidden=game;
+ bee.on=false;bee.once=null;bee.queue=[];bits=[];drag=cursor=hover=null;
+ if(game){G={garden:flowers};COLS=5;bee.x=-.6;setLevel(Math.max(0,G.i??0))}
+ else{flowers=G.garden;G=null;COLS=16;bee.x=1.2;for(const x of $('packets').children)x.hidden=false;choose('daisy');for(const f of flowers)f.y=null;refresh();resize()}
+}
+function drawGuides(){
+ cx.save();cx.strokeStyle='#fff';cx.lineCap='round';cx.lineWidth=2.5;cx.setLineDash([1,11]);cx.globalAlpha=.6;
+ if(!G.L.fixed)for(const r of G.L.rows){cx.beginPath();cx.moveTo(8,rowY(r));cx.lineTo(W-8,rowY(r));cx.stroke()}
+ cx.restore();
+ // little dirt mounds show where the five plants go
+ for(let c=0;c<COLS;c++){const x=colX(c),y=ground(x)+R*.3;cx.fillStyle=isNight?'#3a2a3c':'#7a4d36';cx.beginPath();cx.ellipse(x,y,R*.95,R*.28,0,0,TAU);cx.fill()}
+}
+function drawMarks(now){
+ const b=Math.max(13,R*.58);
+ cx.textAlign='center';cx.textBaseline='middle';
+ for(let c=0;c<COLS;c++){
+  const m=G.marks[c],hop=Math.max(0,1-(now-(G.ping[c]??-9999))/350),x=colX(c),y=G.y+hop*R*.2;
+  const icons=!m?['?']:m.ok?['ok']:[m.kind&&'?',m.dir>0&&'up',m.dir<0&&'down'].filter(Boolean);
+  icons.forEach((k,i)=>{
+   cx.save();cx.translate(x+(i-(icons.length-1)/2)*b*2.1,y);cx.scale(1+hop*.3,1+hop*.3);
+   if(m&&m.old)cx.globalAlpha=.5;
+   cx.fillStyle=!m?(hop?'#ffc629':'#fff6df'):k==='ok'?'#3f9a45':k==='?'?'#d63d78':'#e0701a';
+   cx.beginPath();cx.arc(0,0,b,0,TAU);cx.fill();
+   cx.fillStyle=cx.strokeStyle=m?'#fff':'#3b2430';cx.lineWidth=b*.24;cx.lineCap=cx.lineJoin='round';
+   if(k==='?'){cx.font=`800 ${b*1.35}px ui-rounded,"Comic Sans MS",sans-serif`;cx.fillText('?',0,b*.08)}
+   else{cx.beginPath();if(k==='ok'){cx.moveTo(-b*.45,b*.02);cx.lineTo(-b*.1,b*.38);cx.lineTo(b*.48,-b*.34)}
+    else{const d=k==='up'?1:-1;cx.moveTo(0,b*.5*d);cx.lineTo(0,-b*.5*d);cx.moveTo(-b*.38,-b*.1*d);cx.lineTo(0,-b*.5*d);cx.lineTo(b*.38,-b*.1*d)}cx.stroke()}
+   cx.restore();
+  });
+ }
+ cx.textAlign='start';cx.textBaseline='alphabetic';
+}
+LEVELS.forEach((L,i)=>{const b=document.createElement('button');b.textContent=L.name;b.onclick=()=>setLevel(i);$('levels').append(b)});
+$('toGame').onclick=()=>mode(true);$('back').onclick=()=>mode(false);$('check').onclick=()=>pass('check');
+
+load();labelNight();resize();new ResizeObserver(resize).observe($('stage'));new ResizeObserver(resize).observe(document.querySelector('header'));bee.x=1.2;
 requestAnimationFrame(frame);
 </script>
 </body>
