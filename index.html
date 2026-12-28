@@ -375,7 +375,7 @@ function frame(now){
  night=calm?+isNight:Math.max(0,Math.min(1,night+(isNight?.022:-.022)));
  runBee(now);
  if(night<1)cx.drawImage(dayBg,0,0,W,H);if(night>0){cx.globalAlpha=night;cx.drawImage(nightBg,0,0,W,H);cx.globalAlpha=1}
- skyBits(now);if(G)drawGuides();
+ skyBits(now);drawGuides();
  const list=flowers.map(f=>[f,pose(f,now)]).sort((a,b)=>b[0].r-a[0].r);
  list.forEach(([f,p])=>stem(f,p));
  // front lip of grass hides the stem ends
@@ -532,9 +532,10 @@ function mode(game){
  else{flowers=G.garden;G=null;COLS=16;bee.x=1.2;for(const x of $('packets').children)x.hidden=false;choose('daisy');for(const f of flowers)f.y=null;refresh();resize()}
 }
 function drawGuides(){
- cx.save();cx.strokeStyle='#fff';cx.lineCap='round';cx.lineWidth=2.5;cx.setLineDash([1,11]);cx.globalAlpha=.6;
- if(!G.L.fixed)for(const r of G.L.rows){cx.beginPath();cx.moveTo(8,rowY(r));cx.lineTo(W-8,rowY(r));cx.stroke()}
- cx.restore();
+ cx.save();cx.strokeStyle='#fff';cx.lineCap='round';cx.lineWidth=2.5;cx.setLineDash([1,11]);cx.globalAlpha=G?.6:.45-.2*night;
+ const rows=G?G.L.rows||[]:LEVELS[3].rows;
+ for(const r of rows){cx.beginPath();cx.moveTo(8,rowY(r));cx.lineTo(W-8,rowY(r));cx.stroke()}
+ cx.restore();if(!G)return;
  // little dirt mounds show where the five plants go
  for(let c=0;c<COLS;c++){const x=colX(c),y=ground(x)+R*.3;cx.fillStyle=isNight?'#3a2a3c':'#7a4d36';cx.beginPath();cx.ellipse(x,y,R*.95,R*.28,0,0,TAU);cx.fill()}
 }
