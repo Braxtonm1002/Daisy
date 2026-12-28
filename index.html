@@ -535,6 +535,8 @@ function drawGuides(){
  cx.save();cx.strokeStyle='#fff';cx.lineCap='round';cx.lineWidth=2.5;cx.setLineDash([1,11]);cx.globalAlpha=G?.6:.45-.2*night;
  const rows=G?G.L.rows||[]:LEVELS[3].rows;
  for(const r of rows){cx.beginPath();cx.moveTo(8,rowY(r));cx.lineTo(W-8,rowY(r));cx.stroke()}
+ // one line per beat, with every fourth a touch stronger
+ if(!G){const base=cx.globalAlpha;for(let c=0;c<COLS;c++){const x=colX(c);cx.globalAlpha=base*(c%4?.8:1.5);cx.beginPath();cx.moveTo(x,rowY(ROWS-1)-R);cx.lineTo(x,ground(x));cx.stroke()}}
  cx.restore();if(!G)return;
  // little dirt mounds show where the five plants go
  for(let c=0;c<COLS;c++){const x=colX(c),y=ground(x)+R*.3;cx.fillStyle=isNight?'#3a2a3c':'#7a4d36';cx.beginPath();cx.ellipse(x,y,R*.95,R*.28,0,0,TAU);cx.fill()}
