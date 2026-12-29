@@ -36,6 +36,31 @@ footer{background:var(--soil);padding:10px 14px calc(12px + env(safe-area-inset-
 .speed input{width:120px;height:26px;margin:0;accent-color:var(--yolk)}
 #say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 [hidden]{display:none!important}
+#band{position:absolute;inset:auto 0 0;display:flex;justify-content:space-evenly;padding:0 4px 4px;pointer-events:none}
+#band button{position:relative;pointer-events:auto;background:none;padding:0;width:clamp(44px,8.5vh,68px);height:clamp(44px,8.5vh,68px);border-radius:16px}
+#band svg{width:100%;height:100%;display:block;overflow:visible;transform-origin:50% 100%;transition:transform .12s}
+#band [aria-pressed=false] svg{transform:scale(1,.88)}
+#band .on,#band [aria-pressed=true] .off,#band .sing,#band .hit .rest{display:none}
+#band [aria-pressed=true] .on,#band .hit .sing{display:inline}
+#band .hit svg{transform:translateY(-16%) scale(1.06,1.08)}
+#band span{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);background:var(--paper);border-radius:10px;padding:5px 9px 3px;font-size:14px;line-height:1.1;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s}
+#band button:first-child span{left:0;transform:none}#band button:last-child span{left:auto;right:0;transform:none}
+#band .talk span{opacity:1}
+dialog.small{width:min(470px,94vw)}
+#sky{margin-top:max(76px,12vh)}#sky::backdrop{background:#2a1c3a33}
+.row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.row>button,.song button{background:#d9eef0;border-radius:12px;min-height:44px;padding:3px 13px 0;font-size:16px}
+.row>button[aria-pressed=true],.row>.main{background:var(--yolk)}
+dialog h3{margin:0 0 6px;font-size:16px;line-height:1.1}
+dialog input,dialog textarea{font:inherit;font-size:16px;color:var(--ink);background:#fff;border:2px solid #c9b48c;border-radius:11px;padding:9px 11px 6px;flex:1 1 170px;min-width:0;width:100%}
+dialog textarea{height:76px;resize:none;display:block;margin-bottom:10px}
+dialog p{margin:0 0 12px;font-size:16px;line-height:1.35;font-weight:550}
+#songs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.song{display:flex;align-items:center;gap:8px;background:#fff;border-radius:13px;padding:7px 8px 7px 10px}
+.song b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:700}
+.song canvas{width:84px;height:36px;border-radius:7px;background:#bfe3ea;flex:none}
+#giftNote{font-size:20px;white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border-radius:14px;padding:14px 16px 10px}
+@media(max-width:560px){.song canvas{display:none}.song button{padding:3px 10px 0;font-size:15px}}
 #dress{background:var(--paper);border-radius:14px;min-height:54px;padding:4px 14px 0;font-size:17px}
 dialog{border:0;border-radius:22px;background:var(--paper);color:var(--ink);padding:18px;width:min(720px,94vw);max-height:94dvh;overflow:auto}
 dialog::backdrop{background:#2a1c3a99}
@@ -84,9 +109,10 @@ dialog h2{margin:0 0 12px;font-size:24px;line-height:1.1}
  <header>
   <div class="sign"><input id="name" maxlength="22" placeholder="Name your garden" aria-label="Garden name" autocomplete="off" spellcheck="false"></div>
   <div class="tools" id="gardenTools">
-   <button id="toGame">Song game</button>
-   <button id="night">Night</button>
-   <button id="surprise">Surprise me</button>
+   <button id="toGame">Game</button>
+   <button id="toSky">Sky</button>
+   <button id="toSongs">Songbook</button>
+   <button id="surprise">Surprise</button>
    <button id="clear">Clear</button>
   </div>
   <div class="tools" id="gameTools" hidden>
@@ -95,6 +121,7 @@ dialog h2{margin:0 0 12px;font-size:24px;line-height:1.1}
   </div>
   <p id="status" role="status" hidden></p>
  </header>
+ <div id="band" role="group" aria-label="Animal band"></div>
 </main>
 <footer>
  <div class="packets" id="packets" role="group" aria-label="Seeds"></div>
@@ -112,6 +139,32 @@ dialog h2{margin:0 0 12px;font-size:24px;line-height:1.1}
    <div class="done"><button id="mix">Mix it up</button><button id="dressed">Done</button></div></div>
   <div class="rack" id="rack"></div>
  </div>
+</dialog>
+<dialog id="sky" class="small" aria-labelledby="skyT">
+ <h2 id="skyT">Change the sky</h2>
+ <div class="row" role="group" aria-label="Time of day"><button id="day">Day</button><button id="night">Night</button></div>
+ <div class="row" role="group" aria-label="Weather" id="weathers"></div>
+ <div class="row" style="margin:0"><button class="main" data-close>Done</button></div>
+</dialog>
+<dialog id="book" class="small" aria-labelledby="bookT">
+ <h2 id="bookT">Songbook</h2>
+ <form class="row" id="keep"><input id="songName" maxlength="30" aria-label="Name for this song" autocomplete="off"><button class="main">Save this song</button></form>
+ <div class="row"><button id="toSend">Send this song to someone</button><button data-close>Close</button></div>
+ <ul id="songs"></ul>
+</dialog>
+<dialog id="send" class="small" aria-labelledby="sendT">
+ <h2 id="sendT">Send this song</h2>
+ <h3><label for="note">Secret note (they see it when they open the link)</label></h3>
+ <textarea id="note" maxlength="160" placeholder="I made you a song!"></textarea>
+ <h3><label for="link">Link</label></h3>
+ <input id="link" readonly>
+ <p id="sendTip" style="margin:8px 0 12px"></p>
+ <div class="row" style="margin:0"><button class="main" id="copy">Copy link</button><button data-close>Close</button></div>
+</dialog>
+<dialog id="gift" class="small" aria-labelledby="giftT">
+ <h2 id="giftT">Someone sent you a song!</h2>
+ <p id="giftNote"></p>
+ <div class="row" style="margin:0"><button class="main" id="openGift">Play my song</button></div>
 </dialog>
 <div id="say" aria-live="polite"></div>
 <script>
@@ -148,11 +201,16 @@ const locked=c=>!!(G&&G.marks[c]&&G.marks[c].ok);
 
 /* ---------- saving ---------- */
 const KEY='singing-garden';
-function save(){const flowers=G?G.garden:planted();try{localStorage.setItem(KEY,JSON.stringify({f:flowers.map(f=>[f.c,f.r,f.k]),n:$('name').value,won,outfit,night:isNight,bpm:+$('speed').value}))}catch{}}
+function save(){const flowers=G?G.garden:planted();try{localStorage.setItem(KEY,JSON.stringify({f:flowers.map(f=>[f.c,f.r,f.k]),n:$('name').value,won,outfit,songs,weather,band:[...band],met,night:isNight,bpm:+$('speed').value}))}catch{}}
 const planted=()=>flowers;
 function make(c,r,k,delay=0){return{c,r,k,born:performance.now()+delay,sing:-9999,seed:Math.random()*9,y:null}}
 function load(){
  let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(s){
+  if(WEATHER[s.weather])weather=s.weather;
+  if(Array.isArray(s.band))s.band.forEach(k=>ANIMALS[k]&&band.add(k));met=!!s.met;
+  if(Array.isArray(s.songs))songs=s.songs.filter(x=>x&&typeof x.n==='string'&&unpack(x.s)).slice(0,60);
+ }
  if(s&&s.outfit)for(const k in WARDROBE)if(Object.hasOwn(WARDROBE[k].items,s.outfit[k]))outfit[k]=s.outfit[k];
  if(s&&Array.isArray(s.won))s.won.forEach((n,i)=>{if(i<won.length&&n>0)won[i]=n|0});
  if(s&&Array.isArray(s.f)){
@@ -166,6 +224,22 @@ function load(){
  }
 }
 
+/* ---------- songbook data: each flower is three characters (beat, height, plant) ---------- */
+const pack=fs=>fs.map(f=>f.c.toString(16)+f.r+KEYS.indexOf(f.k)).join('');
+function unpack(t){
+ if(typeof t!=='string'||!/^([0-9a-f][0-9][0-9])+$/.test(t)||t.length>COLS_GARDEN*ROWS*3)return null;
+ const out=[],seen=new Set();
+ for(let i=0;i<t.length;i+=3){const c=parseInt(t[i],16),r=+t[i+1],k=KEYS[+t[i+2]],id=c+'.'+r;if(!k)return null;if(!seen.has(id)){seen.add(id);out.push([c,r,k])}}
+ return out;
+}
+const COLS_GARDEN=16;
+const tuneOf=(rows,k)=>rows.map((r,c)=>r==null?'':c.toString(16)+r+KEYS.indexOf(k)).join('');
+let songs=[
+ {n:'Mary Had a Little Lamb',s:tuneOf([7,6,5,6,7,7,7,null,6,6,6,null,7,8,8],'daisy')},
+ {n:'Old MacDonald',s:tuneOf([5,5,5,3,4,4,3,null,7,7,6,6,5],'berry')},
+ {n:'Jingle Bells',s:tuneOf([7,7,7,null,7,7,7,null,7,8,5,6,7],'bell')},
+];
+
 /* ---------- sound ---------- */
 let ac,master;
 function audio(){
@@ -176,7 +250,8 @@ function audio(){
   echo.delayTime.value=.27;fb.gain.value=.28;wet.gain.value=.2;
   master.connect(comp);master.connect(echo);echo.connect(fb);fb.connect(echo);echo.connect(wet);wet.connect(comp);comp.connect(ac.destination);
  }
- if(ac.state!=='running')ac.resume();
+ if(ac.state!=='running'&&!document.hidden)ac.resume();
+ ambience();
 }
 function tone(type,f,t,a,d,v,bend){
  const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
@@ -197,6 +272,7 @@ function pluck(f,t,d,v){
  o.connect(l).connect(g).connect(master);o.start(t);o.stop(t+d+.05);
 }
 function note(f,t=ac.currentTime){
+ if(!G&&weather==='snow')tone('sine',1046.5*2**((12*Math.floor(f.r/5)+PENTA[f.r%5])/12),t+.12,.004,.7,.05);
  const midi=60+12*Math.floor(f.r/5)+PENTA[f.r%5], hz=m=>440*2**((m-69)/12), p=hz(midi);
  if(f.k==='daisy'){tone('sine',p,t,.004,.9,.3);tone('sine',p*4,t,.002,.25,.06)}
  if(f.k==='tulip'){tone('triangle',p,t,.05,.5,.3);tone('sine',p*2,t,.06,.4,.05)}
@@ -208,6 +284,43 @@ function note(f,t=ac.currentTime){
  if(f.k==='puff')[1,1.5,2].forEach((m,i)=>tone('sine',p*m,t+i*.075,.004,.35,.2)); // sparkle
  if(f.k==='mushy'){tone('sine',p/2,t,.003,.24,.65,.45);tone('triangle',p*1.5,t,.001,.06,.12)}
 }
+let air;
+function ambience(){
+ // steady rain or wind under the music, quiet during the game so the notes are easy to hear
+ if(!ac)return;
+ if(!air){
+  const b=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+  const lay=(type,f,q)=>{const n=ac.createBufferSource(),l=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;n.loop=true;l.type=type;l.frequency.value=f;l.Q.value=q;g.gain.value=0;n.connect(l).connect(g).connect(ac.destination);n.start();return{l,g}};
+  air={rain:lay('bandpass',2600,.4),wind:lay('bandpass',420,1.2)};
+  const o=ac.createOscillator(),d=ac.createGain();o.frequency.value=.17;d.gain.value=230;o.connect(d).connect(air.wind.l.frequency);o.start();
+ }
+ air.rain.g.gain.setTargetAtTime(!G&&weather==='rain'?.045:0,ac.currentTime,.5);
+ air.wind.g.gain.setTargetAtTime(!G&&weather==='wind'?.16:0,ac.currentTime,.5);
+}
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+
+/* ---------- animal band: each one plays its own part while the bee flies ---------- */
+const ANIMALS={
+ frog:{name:'Frog',says:'Boom! Ribbit!',on:s=>s%4===0||s===14,play(s,t){
+  if(s%4===0)tone('sine',130,t,.003,.28,.8,.35);
+  if(s%8===4||s===14)for(let i=0;i<4;i++)tone('sawtooth',150+i*14,t+i*.028,.004,.03,.12)}},
+ bird:{name:'Bird',says:'I sing back!',on:s=>s%2===0&&planted().some(f=>f.c===s),play(s,t,b){
+  const f=planted().filter(f=>f.c===s).sort((a,b)=>b.r-a.r)[0];if(!f)return;
+  const p=523.25*2**((12*Math.floor(f.r/5)+PENTA[f.r%5])/12);tone('sine',p*1.5,t+b/2,.008,.1,.11,1.35);tone('sine',p*2,t+b*.75,.008,.12,.1,1.2)}},
+ bug:{name:'Ladybug',says:'Shaka shaka!',on:()=>true,play(s,t,b){shake(t,.06,.16);shake(t+b/2,.05,s%2?.26:.1)}},
+ cat:{name:'Cat',says:'Clap! Meow!',on:s=>s%8===4||s===15,play(s,t){
+  if(s!==15){shake(t,.13,.5);shake(t+.018,.1,.3);tone('triangle',330,t,.001,.07,.25)}
+  else{tone('triangle',620,t,.05,.3,.16,.62);tone('sawtooth',620,t,.06,.22,.035,.62)}}},
+ duck:{name:'Duck',says:'Quack quack!',on:s=>[2,6,7,10,14].includes(s),play(s,t){
+  tone('sawtooth',s===7?400:330,t,.006,.09,.13,.7);tone('square',s===7?800:660,t,.006,.06,.05,.7)}},
+ snail:{name:'Snail',says:'Slow and low...',on:s=>s%8===0,play(s,t,b){
+  const p=s?98:130.81;tone('triangle',p,t,.12,b*5.5,.3);tone('sine',p/2,t,.12,b*5.5,.35)}},
+};
+const band=new Set();let met=false;
+function bandHop(step){
+ for(const k of band)if(ANIMALS[k].on(step)){const b=$('an-'+k);b.classList.add('hit');clearTimeout(b.t);b.t=setTimeout(()=>b.classList.remove('hit'),150)}
+}
+
 function sing(f){
  f.sing=performance.now();
  if(calm)return;
@@ -229,10 +342,12 @@ function runBee(now){
  const src=bee.once==='target'?G.target:flowers;
  while(bee.next<t+.1&&!(bee.once&&bee.step>=COLS)){
   for(const f of src)if(f.c===bee.step&&f!==(drag&&drag.f))note(f,Math.max(bee.next,t));
+  if(!G)for(const k of band)ANIMALS[k].play(bee.step,Math.max(bee.next,t),b);
   bee.queue.push({s:bee.step,t:bee.next});bee.step=bee.once?bee.step+1:(bee.step+1)%COLS;bee.next+=b;
  }
  while(bee.queue.length&&bee.queue[0].t<=t){const q=bee.queue.shift();
   for(const f of src)if(f.c===q.s){bee.hit=q.t;if(bee.once==='target')G.ping[q.s]=now;else sing(f)}
+  if(!G)bandHop(q.s);
   if(bee.once==='check')judge(q.s)}
  let p=bee.step-(bee.next-t)/b;                 // fractional column
  if(bee.once){bee.x=p+.5;if(p>COLS+.1)passDone();return}
@@ -302,6 +417,30 @@ function skyBits(now){
   cx.fillStyle='#e9ff8a';cx.globalAlpha=gl*.22;cx.beginPath();cx.arc(px,py,9,0,TAU);cx.fill();cx.globalAlpha=gl;cx.beginPath();cx.arc(px,py,2.3,0,TAU);cx.fill()}cx.globalAlpha=1}
 }
 
+/* ---------- weather ---------- */
+const WEATHER={clear:'Clear',rain:'Rain',snow:'Snow',wind:'Windy'};
+let weather='clear',rainbow=-1e9;const wx={rain:0,snow:0,wind:0};
+function weatherBack(now){
+ for(const k in wx)wx[k]=calm?+(weather===k):Math.max(0,Math.min(1,wx[k]+(weather===k?.02:-.02)));
+ const bow=Math.min(1,(now-rainbow)/900,(rainbow+16000-now)/2500)*(1-night);
+ if(bow>0){cx.save();cx.lineWidth=Math.min(W,H)*.022;['#f0605a','#f79a3e','#ffd84d','#6cc66a','#4ea6e0','#8a72dc'].forEach((c,i)=>{cx.globalAlpha=bow*.62;cx.strokeStyle=c;cx.beginPath();cx.arc(W*.42,H*.8,Math.min(W*.5,H*.62)-i*cx.lineWidth,Math.PI,TAU);cx.stroke()});cx.restore();
+  // hills go back over the feet of the rainbow
+  cx.save();cx.beginPath();cx.moveTo(0,H);for(let x=0;x<=W+8;x+=8)cx.lineTo(x,H*.62+Math.sin(x/W*4.4+2.2)*H*.05);cx.lineTo(W,H);cx.clip();cx.drawImage(dayBg,0,0,W,H);cx.restore()}
+ if(wx.rain){cx.globalAlpha=wx.rain*.3;cx.fillStyle='#3f5478';cx.fillRect(0,0,W,H);cx.globalAlpha=1}
+ if(wx.snow){cx.fillStyle=isNight?'#cfd8f5':'#ffffff';cx.globalAlpha=wx.snow*.22;cx.fillRect(0,H*.55,W,H);cx.globalAlpha=wx.snow*(isNight?.75:.94);cx.beginPath();cx.moveTo(0,H);for(let x=0;x<=W+8;x+=8)cx.lineTo(x,ground(x)-H*.012);cx.lineTo(W,H);cx.fill();cx.globalAlpha=1}
+}
+function weatherFront(now){
+ const t=calm?0:now,mod=(a,n)=>((a%n)+n)%n;
+ if(wx.rain){cx.strokeStyle='#dcefff';cx.lineWidth=1.8;cx.lineCap='round';cx.globalAlpha=wx.rain*.62;cx.beginPath();
+  for(let i=0,n=Math.min(150,W/7);i<n;i++){const v=.75+(i%5)*.09,y=mod(t*v+i*211.7,H+40)-20,x=mod(i*97.31-y*.12,W);cx.moveTo(x,y);cx.lineTo(x-2.4,y+15)}cx.stroke();
+  cx.lineWidth=1.4;for(let i=0;i<W/45;i++){const c=mod(t/520+i*.37,1),k=Math.floor(t/520+i*.37),x=mod(k*137.5+i*83,W);cx.globalAlpha=wx.rain*(1-c)*.7;cx.beginPath();cx.ellipse(x,ground(x)+H*.045+(i%3)*H*.02,2+c*9,1+c*3,0,0,TAU);cx.stroke()}
+  if(!G&&bee.on&&ac&&Math.random()<.02)tone('sine',1046.5*2**(PENTA[Math.floor(Math.random()*5)]/12),ac.currentTime,.002,.12,.03);
+  cx.globalAlpha=1}
+ if(wx.snow){cx.fillStyle='#fff';for(let i=0,n=Math.min(110,W/9);i<n;i++){const z=1+(i%4)*.5,y=mod(t*.028*z+i*173.3,H+20)-10,x=mod(i*89.7+Math.sin(t/1400+i)*22+wx.wind*t*.1,W);cx.globalAlpha=wx.snow*(.6+(i%3)*.15);cx.beginPath();cx.arc(x,y,1.2+z*1.1,0,TAU);cx.fill()}cx.globalAlpha=1}
+ if(wx.wind){const cols=['#7fc15c','#f0a23c','#ff9fc0','#d8e88a'];for(let i=0;i<W/42;i++){const x=mod(t*(.2+(i%4)*.05)+i*163,W+60)-30,y=H*.12+mod(i*131,H*.68)+Math.sin(t/420+i*2)*24;cx.save();cx.translate(x,y);cx.rotate(t/260+i);cx.globalAlpha=wx.wind*.9;cx.fillStyle=cols[i%4];cx.beginPath();cx.ellipse(0,0,7,3.2,0,0,TAU);cx.fill();cx.restore()}
+  cx.strokeStyle='#fff';cx.lineWidth=2.5;cx.lineCap='round';for(let i=0;i<4;i++){const u=mod(t/2600+i*.27,1),x=u*(W+300)-200,y=H*(.2+i*.15);cx.globalAlpha=wx.wind*.45*Math.sin(u*Math.PI);cx.beginPath();cx.moveTo(x,y);cx.bezierCurveTo(x+60,y-14,x+100,y+12,x+150,y);cx.arc(x+150,y-11,11,1.5,-2.6,true);cx.stroke()}cx.globalAlpha=1}
+}
+
 /* ---------- flowers ---------- */
 function face(g,x,y,r,{sing=0,sleep=0,dark='#4a2a22',blush='#ff8f7a'}={}){
  g.save();g.translate(x,y);g.fillStyle=g.strokeStyle=dark;g.lineWidth=Math.max(1.2,r*.13);g.lineCap='round';
@@ -345,7 +484,7 @@ const spring=t=>t<=0?0:t>=1?1:1-Math.exp(-6*t)*Math.cos(t*9);
 function pose(f,now){
  const g=spring((now-f.born)/900),x=colX(f.c),gy=ground(x),s=Math.max(0,1-(now-f.sing)/420);
  const want=rowY(f.r);f.y=f.y==null||calm?want:f.y+(want-f.y)*.3;
- const sway=calm?0:Math.sin(now/1100+f.seed+f.c*.5)*R*.13+(s?Math.sin(now/45)*s*R*.12:0);
+ const sway=calm?0:Math.sin(now/1100+f.seed+f.c*.5)*R*.13+(s?Math.sin(now/45)*s*R*.12:0)+(calm?0:wx.wind*R*(.3+Math.sin(now/330+f.c*.55+f.seed*.1)*.3));
  return{g,x,gy,s,hx:x+sway*(1+(gy-f.y)/H),hy:gy+(f.y-gy)*g};
 }
 function stem(f,p){
@@ -473,7 +612,7 @@ function frame(now){
  night=calm?+isNight:Math.max(0,Math.min(1,night+(isNight?.022:-.022)));
  runBee(now);
  if(night<1)cx.drawImage(dayBg,0,0,W,H);if(night>0){cx.globalAlpha=night;cx.drawImage(nightBg,0,0,W,H);cx.globalAlpha=1}
- skyBits(now);drawGuides();
+ skyBits(now);weatherBack(now);drawGuides();
  const list=flowers.map(f=>[f,pose(f,now)]).sort((a,b)=>b[0].r-a[0].r);
  list.forEach(([f,p])=>stem(f,p));
  // front lip of grass hides the stem ends
@@ -484,7 +623,7 @@ function frame(now){
   if(tool!=='pick'&&!at(spot.c,spot.r)&&!locked(spot.c)&&!(G&&bee.once==='check')){cx.save();cx.globalAlpha=.5;cx.translate(x,y);head(cx,tool,R,{sleep:isNight});cx.restore()}
   if(cursor){cx.strokeStyle='#fff';cx.lineWidth=4;cx.beginPath();cx.arc(x,y,R*1.35,0,TAU);cx.stroke();cx.strokeStyle='#1b6fd0';cx.lineWidth=2;cx.stroke()}
  }
- if(G)drawMarks(now);drawBits();drawBee(now);if($('wardrobe').open)drawMirror(now);
+ weatherFront(now);if(G)drawMarks(now);drawBits();drawBee(now);if($('wardrobe').open)drawMirror(now);
 }
 
 /* ---------- doing things ---------- */
@@ -529,8 +668,13 @@ cv.addEventListener('keydown',e=>{
 $('play').onclick=()=>G?(G.won?newSong():pass('target')):toggle();
 $('speed').oninput=save;$('name').oninput=save;
 $('name').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
-function labelNight(){$('night').textContent=isNight?'Day':'Night'}
-$('night').onclick=()=>{isNight=!isNight;labelNight();save()};
+function labelNight(){
+ $('day').setAttribute('aria-pressed',!isNight);$('night').setAttribute('aria-pressed',isNight);
+ for(const b of $('weathers').children)b.setAttribute('aria-pressed',b.dataset.w===weather);
+}
+$('night').onclick=()=>{isNight=true;labelNight();save()};$('day').onclick=()=>{isNight=false;labelNight();save()};
+for(const k in WEATHER){const b=document.createElement('button');b.textContent=WEATHER[k];b.dataset.w=k;b.onclick=()=>{if(weather==='rain'&&k!=='rain')rainbow=performance.now();weather=k;audio();labelNight();save()};$('weathers').append(b)}
+$('toSky').onclick=()=>{labelNight();$('sky').showModal()};
 $('clear').onclick=()=>{
  if(undo){flowers=undo;changed();return}
  if(!flowers.length)return;const old=flowers;flowers=[];changed();undo=old;$('clear').textContent='Undo';say('Garden cleared');
@@ -624,10 +768,11 @@ function setLevel(i){
 }
 function mode(game){
  for(const id of['gameTools','status'])$(id).hidden=!game;
- $('gardenTools').hidden=$('dress').hidden=game;document.querySelector('.sign').hidden=game;document.querySelector('.speed').hidden=game;
+ $('gardenTools').hidden=$('dress').hidden=$('band').hidden=game;document.querySelector('.sign').hidden=game;document.querySelector('.speed').hidden=game;
  bee.on=false;bee.once=null;bee.queue=[];bits=[];drag=cursor=hover=null;
  if(game){G={garden:flowers};COLS=5;bee.x=-.6;setLevel(Math.max(0,G.i??0))}
  else{flowers=G.garden;G=null;COLS=16;bee.x=1.2;for(const x of $('packets').children)x.hidden=false;choose('daisy');for(const f of flowers)f.y=null;refresh();resize()}
+ ambience();
 }
 function drawGuides(){
  cx.save();cx.strokeStyle='#fff';cx.lineCap='round';cx.lineWidth=2.5;cx.setLineDash([1,11]);cx.globalAlpha=G?.6:.45-.2*night;
@@ -686,14 +831,107 @@ for(const slot in WARDROBE){
 function fitted(){for(const b of $('rack').querySelectorAll('button'))b.setAttribute('aria-pressed',outfit[b.dataset.slot]===b.dataset.item);save()}
 $('dress').onclick=()=>{fitted();$('wardrobe').showModal()};
 $('dressed').onclick=()=>$('wardrobe').close();
-$('wardrobe').onclick=e=>{if(e.target===$('wardrobe')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.target.close()}};
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
+for(const d of document.querySelectorAll('dialog'))d.onclick=e=>{if(e.target===d){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.target.close()}};
 $('mix').onclick=()=>{
  audio();const old=JSON.stringify(outfit);
  do for(const k in WARDROBE){const a=Object.keys(WARDROBE[k].items);outfit[k]=a[Math.floor(Math.random()*a.length)]}while(JSON.stringify(outfit)===old);
  [0,4,7].forEach((m,i)=>tone('sine',523.25*2**(m/12),ac.currentTime+i*.06,.004,.25,.2));fitted();
 };
 
-load();labelNight();resize();new ResizeObserver(resize).observe($('stage'));new ResizeObserver(resize).observe(document.querySelector('header'));bee.x=1.2;
+/* ---------- animals on the grass ---------- */
+const ART={
+ frog:`<ellipse cx="13" cy="50" rx="11" ry="6" fill="#3d9a3f"/><ellipse cx="47" cy="50" rx="11" ry="6" fill="#3d9a3f"/><ellipse cx="30" cy="40" rx="21" ry="17" fill="#6cc24a"/><ellipse cx="30" cy="47" rx="13" ry="9" fill="#d9f0a8"/><circle cx="19" cy="21" r="8" fill="#6cc24a"/><circle cx="41" cy="21" r="8" fill="#6cc24a"/>
+  E(19,20,4.4)E(41,20,4.4)<path class="rest" d="M20 34q10 7 20 0" fill="none" stroke="#23491f" stroke-width="2.4" stroke-linecap="round"/><g class="sing"><ellipse cx="30" cy="36" rx="8" ry="6" fill="#23491f"/><circle cx="12" cy="37" r="6" fill="#a7e07e"/><circle cx="48" cy="37" r="6" fill="#a7e07e"/></g>`,
+ bird:`<path d="M8 34 0 26l3 14z" fill="#2f7fc4"/><path d="M25 50v7M34 50v7" stroke="#e08a1e" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="29" cy="35" rx="21" ry="17" fill="#4ea6e8"/><ellipse cx="34" cy="41" rx="13" ry="10" fill="#e8f6ff"/><path d="M12 32q10-4 15 6-9 8-15-6z" fill="#2f7fc4"/><path d="M34 19q-2-9 5-11M37 20q2-7 8-7" stroke="#2f7fc4" stroke-width="3" fill="none" stroke-linecap="round"/>
+  E(39,30,3.6)<path class="rest" d="m48 31 10 3-10 4z" fill="#f7a81b"/><g class="sing"><path d="m47 31 11-5-6 8z" fill="#f7a81b"/><path d="m47 37 9 5-10-1z" fill="#e08a1e"/></g>`,
+ bug:`<path d="M18 53v5M30 54v5M42 53v5" stroke="#2b2030" stroke-width="3" stroke-linecap="round"/><circle cx="44" cy="34" r="12" fill="#2b2030"/><path d="M46 23q1-9 8-9M41 23q-2-8 3-12" stroke="#2b2030" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M4 50a22 25 0 0 1 42 0q0 4-4 4H8q-4 0-4-4z" fill="#e63c3c"/><path d="M25 26v28" stroke="#2b2030" stroke-width="2.4"/><circle cx="15" cy="40" r="4" fill="#2b2030"/><circle cx="34" cy="37" r="3.6" fill="#2b2030"/><circle cx="18" cy="49" r="3" fill="#2b2030"/><circle cx="35" cy="48" r="3.6" fill="#2b2030"/>
+  <circle cx="49" cy="31" r="5" fill="#fff"/>E(50,31,3)<path class="rest" d="M47 40q3 2 5 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse class="sing" cx="50" cy="40.500" rx="3" ry="3.500" fill="#fff"/>`,
+ cat:`<path d="M47 50q12 0 9-13-1-6 3-7" stroke="#e8923a" stroke-width="6" fill="none" stroke-linecap="round"/><ellipse cx="29" cy="47" rx="19" ry="11" fill="#f2a44c"/><path d="M12 20 11 4l13 8zM46 20 47 4 34 12z" fill="#f2a44c"/><path d="m15 14 0-5 5 4zM43 14l0-5-5 4z" fill="#ffc3b0"/><ellipse cx="29" cy="27" rx="20" ry="16.500" fill="#f2a44c"/><path d="M29 11v7M22 12l1 5M36 12l-1 5" stroke="#d47a22" stroke-width="2.800" stroke-linecap="round"/><ellipse cx="29" cy="33" rx="9" ry="6" fill="#fff0d9"/><path d="m27 29h4l-2 2.500z" fill="#d8566b"/><path d="M3 29l8 1M3 35l8-1M55 29l-8 1M55 35l-8-1" stroke="#a8601c" stroke-width="1.600" stroke-linecap="round"/>
+  E(20,25,3.4)E(38,25,3.4)<path class="rest" d="M25 34q2 2.500 4 0 2 2.500 4 0" stroke="#6b3410" stroke-width="1.900" fill="none" stroke-linecap="round"/><ellipse class="sing" cx="29" cy="35.500" rx="3.600" ry="3.800" fill="#6b3410"/><ellipse cx="20" cy="55" rx="6" ry="4" fill="#fff0d9"/><ellipse cx="37" cy="55" rx="6" ry="4" fill="#fff0d9"/>`,
+ duck:`<path d="M24 53v5h5M34 53v5h5" stroke="#e8761e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 34q2 20 24 20 20 0 20-15 0-7-9-7-8 4-18 3-10-1-17-1z" fill="#ffd84d"/><path d="M14 41q9-4 18 1-5 9-13 6-5-2-5-7z" fill="#f0b524"/><circle cx="38" cy="21" r="13" fill="#ffd84d"/><path d="M36 8q-1-6 4-6M39 8q2-4 5-3" stroke="#f0b524" stroke-width="2.600" fill="none" stroke-linecap="round"/>
+  E(41,18,3.4)<path class="rest" d="M48 21q7 0 11 3-4 4-12 3z" fill="#f58220"/><g class="sing"><path d="M48 20q8-5 11-3-2 5-11 6z" fill="#f58220"/><path d="M47 25q8 1 10 5-6 2-11-2z" fill="#d9660f"/></g>`,
+ snail:`<path d="M5 54q-2-5 6-6l28-1q4-14 10-16 8 0 7 9-2 14-14 14z" fill="#e9c08a"/><path d="M48 33l-3-11M53 33l3-11" stroke="#e9c08a" stroke-width="3" stroke-linecap="round"/><circle cx="45" cy="21" r="2.600" fill="#7a4a2a"/><circle cx="56" cy="21" r="2.600" fill="#7a4a2a"/><circle cx="24" cy="34" r="18" fill="#b777d6"/><path d="M24 34q4-5 7 0 2 8-7 9-11-1-11-10 1-12 13-12 13 2 13 14" stroke="#8447a8" stroke-width="3.600" fill="none" stroke-linecap="round"/>
+  E(50,37,2.8)<path class="rest" d="M49 43q3 2 5 0" stroke="#7a4a2a" stroke-width="1.900" fill="none" stroke-linecap="round"/><ellipse class="sing" cx="51" cy="44" rx="2.800" ry="3.200" fill="#7a4a2a"/>`,
+};
+const eye=(_,x,y,r)=>`<g class="on"><circle cx="${x}" cy="${y}" r="${r}" fill="#2b2030"/><circle cx="${+x+r*.3}" cy="${y-r*.35}" r="${r*.34}" fill="#fff"/></g><path class="off" d="M${x-r} ${y}q${r} ${r*1.1} ${r*2} 0" stroke="#2b2030" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+function speak(b,t){const q=b.querySelector('span');q.textContent=t;b.classList.add('talk');clearTimeout(b.q);b.q=setTimeout(()=>b.classList.remove('talk'),1900)}
+for(const k in ANIMALS){
+ const b=document.createElement('button');b.id='an-'+k;b.setAttribute('aria-label',ANIMALS[k].name+' plays along');
+ b.innerHTML=`<svg viewBox="0 0 60 60" aria-hidden="true">${ART[k].replace(/E\(([\d.]+),([\d.]+),([\d.]+)\)/g,(m,x,y,r)=>eye(m,+x,+y,+r))}</svg><span aria-hidden="true"></span>`;
+ b.onclick=()=>{
+  audio();met=true;
+  if(band.delete(k))speak(b,'Zzz...');
+  else{band.add(k);speak(b,ANIMALS[k].says);if(!bee.on)ANIMALS[k].play(k==='cat'||k==='frog'?4:k==='duck'?6:0,ac.currentTime,.5);b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),220)}
+  b.setAttribute('aria-pressed',band.has(k));save();
+ };
+ $('band').append(b);
+}
+function showBand(){for(const k in ANIMALS)$('an-'+k).setAttribute('aria-pressed',band.has(k))}
+
+/* ---------- songbook and song gifts ---------- */
+function replaceGarden(list){
+ const old=flowers;flowers=list.map(([c,r,k])=>make(c,r,k,c*45));changed();
+ if(old.length){undo=old;$('clear').textContent='Undo'}
+}
+function startBee(){audio();if(!bee.on)toggle();else{bee.step=0;bee.next=ac.currentTime+.5;bee.queue=[]}}
+function listSongs(){
+ $('songs').replaceChildren(...songs.map(x=>{
+  const li=document.createElement('li'),c=document.createElement('canvas'),n=document.createElement('b'),play=document.createElement('button'),del=document.createElement('button');
+  li.className='song';n.textContent=x.n;c.width=168;c.height=72;const g=c.getContext('2d');
+  for(const[a,b,k]of unpack(x.s)){g.fillStyle=k==='daisy'?'#fff':KINDS[k].c;g.beginPath();g.arc(9+a*10,64-b*6.2,5.5,0,TAU);g.fill()}
+  play.textContent='Play';play.setAttribute('aria-label','Play '+x.n);play.onclick=()=>{replaceGarden(unpack(x.s));if(x.b)$('speed').value=x.b;save();$('book').close();startBee()};
+  del.textContent='Delete';del.setAttribute('aria-label','Delete '+x.n);
+  del.onclick=()=>{if(del.dataset.sure){songs=songs.filter(y=>y!==x);save();listSongs()}else{del.dataset.sure=1;del.textContent='Sure?';setTimeout(()=>{delete del.dataset.sure;del.textContent='Delete'},2500)}};
+  li.append(c,n,play,del);return li;
+ }));
+}
+function keepSong(n,fs,b=+$('speed').value){const t=pack(fs);if(fs.length&&!songs.some(x=>x.s===t)){songs.unshift({n,s:t,b});songs.length=Math.min(songs.length,60);return true}return false}
+$('toSongs').onclick=()=>{$('songName').value='My song '+(songs.length-2>0?songs.length-2:1);$('toSend').disabled=!flowers.length;listSongs();$('book').showModal()};
+$('keep').onsubmit=e=>{
+ e.preventDefault();const n=$('songName').value.trim()||'My song';
+ say(!flowers.length?'Plant something first':keepSong(n,flowers)?'Song saved':'That song is already in your songbook');
+ $('keep').querySelector('button').textContent=!flowers.length?'Plant first!':songs[0]&&songs[0].s===pack(flowers)?'Saved!':'Already saved';
+ setTimeout(()=>$('keep').querySelector('button').textContent='Save this song',1500);save();listSongs();
+};
+function giftLink(){
+ const q=new URLSearchParams({song:pack(flowers),speed:$('speed').value});
+ if(band.size)q.set('band',[...band].join('.'));if(weather!=='clear')q.set('sky',weather);if(isNight)q.set('night','1');
+ const n=$('note').value.trim();if(n)q.set('note',n);
+ $('link').value=location.href.split('#')[0]+'#'+q;
+}
+$('note').oninput=giftLink;$('link').onfocus=e=>e.target.select();
+$('toSend').onclick=()=>{
+ $('book').close();giftLink();$('copy').textContent=navigator.share?'Share link':'Copy link';
+ $('sendTip').textContent=location.protocol==='file:'?'This copy is a file on your device, so the link only works here. Open the online version to send songs.':'Anyone with this link can read the note.';
+ $('send').showModal();
+};
+$('copy').onclick=async()=>{
+ const url=$('link').value,b=$('copy');
+ try{if(navigator.share)await navigator.share({title:'A song for you',url});else{await navigator.clipboard.writeText(url);b.textContent='Copied!'}}
+ catch(e){if(e.name!=='AbortError'){$('link').focus();$('link').select();b.textContent='Copy the link above'}}
+};
+let parcel=null;
+function checkGift(){
+ const q=new URLSearchParams(location.hash.slice(1)),fs=unpack(q.get('song'));if(!fs)return;
+ parcel={fs,b:Math.max(70,Math.min(190,+q.get('speed')||115)),band:(q.get('band')||'').split('.').filter(k=>Object.hasOwn(ANIMALS,k)),sky:Object.hasOwn(WEATHER,q.get('sky')||'')?q.get('sky'):'clear',night:q.get('night')==='1'};
+ $('giftNote').textContent=(q.get('note')||'I made you a song!').slice(0,160);
+ for(const d of document.querySelectorAll('dialog[open]'))d.close();
+ $('gift').showModal();
+}
+$('openGift').onclick=()=>$('gift').close();
+$('gift').addEventListener('close',()=>{
+ // opening a gift keeps the garden that was there, by tucking it into the songbook
+ if(!parcel)return;const g=parcel;parcel=null;history.replaceState(null,'',location.href.split('#')[0]);
+ if(G)mode(false);
+ keepSong('My garden before the gift',flowers);
+ $('speed').value=g.b;band.clear();g.band.forEach(k=>band.add(k));weather=g.sky;isNight=g.night;
+ replaceGarden(g.fs);keepSong('A gift for me',flowers,g.b);save();showBand();labelNight();startBee();
+});
+addEventListener('hashchange',checkGift);
+
+load();labelNight();showBand();checkGift();
+if(!met)setTimeout(()=>{if(!met)speak($('an-frog'),'Tap us to play along!')},2600);resize();new ResizeObserver(resize).observe($('stage'));new ResizeObserver(resize).observe(document.querySelector('header'));bee.x=1.2;
 requestAnimationFrame(frame);
 </script>
 </body>
