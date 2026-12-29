@@ -36,16 +36,6 @@ footer{background:var(--soil);padding:10px 14px calc(12px + env(safe-area-inset-
 .speed input{width:120px;height:26px;margin:0;accent-color:var(--yolk)}
 #say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 [hidden]{display:none!important}
-#band{position:absolute;inset:auto 0 0;display:flex;justify-content:space-evenly;padding:0 4px 4px;pointer-events:none}
-#band button{position:relative;pointer-events:auto;background:none;padding:0;width:clamp(44px,8.5vh,68px);height:clamp(44px,8.5vh,68px);border-radius:16px}
-#band svg{width:100%;height:100%;display:block;overflow:visible;transform-origin:50% 100%;transition:transform .12s}
-#band [aria-pressed=false] svg{transform:scale(1,.88)}
-#band .on,#band [aria-pressed=true] .off,#band .sing,#band .hit .rest{display:none}
-#band [aria-pressed=true] .on,#band .hit .sing{display:inline}
-#band .hit svg{transform:translateY(-16%) scale(1.06,1.08)}
-#band span{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);background:var(--paper);border-radius:10px;padding:5px 9px 3px;font-size:14px;line-height:1.1;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s}
-#band button:first-child span{left:0;transform:none}#band button:last-child span{left:auto;right:0;transform:none}
-#band .talk span{opacity:1}
 dialog.small{width:min(470px,94vw)}
 #sky{margin-top:max(76px,12vh)}#sky::backdrop{background:#2a1c3a33}
 .row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
@@ -121,7 +111,6 @@ dialog h2{margin:0 0 12px;font-size:24px;line-height:1.1}
   </div>
   <p id="status" role="status" hidden></p>
  </header>
- <div id="band" role="group" aria-label="Animal band"></div>
 </main>
 <footer>
  <div class="packets" id="packets" role="group" aria-label="Seeds"></div>
@@ -201,14 +190,13 @@ const locked=c=>!!(G&&G.marks[c]&&G.marks[c].ok);
 
 /* ---------- saving ---------- */
 const KEY='singing-garden';
-function save(){const flowers=G?G.garden:planted();try{localStorage.setItem(KEY,JSON.stringify({f:flowers.map(f=>[f.c,f.r,f.k]),n:$('name').value,won,outfit,songs,weather,band:[...band],met,night:isNight,bpm:+$('speed').value}))}catch{}}
+function save(){const flowers=G?G.garden:planted();try{localStorage.setItem(KEY,JSON.stringify({f:flowers.map(f=>[f.c,f.r,f.k]),n:$('name').value,won,outfit,songs,weather,night:isNight,bpm:+$('speed').value}))}catch{}}
 const planted=()=>flowers;
 function make(c,r,k,delay=0){return{c,r,k,born:performance.now()+delay,sing:-9999,seed:Math.random()*9,y:null}}
 function load(){
  let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
  if(s){
   if(WEATHER[s.weather])weather=s.weather;
-  if(Array.isArray(s.band))s.band.forEach(k=>ANIMALS[k]&&band.add(k));met=!!s.met;
   if(Array.isArray(s.songs))songs=s.songs.filter(x=>x&&typeof x.n==='string'&&unpack(x.s)).slice(0,60);
  }
  if(s&&s.outfit)for(const k in WARDROBE)if(Object.hasOwn(WARDROBE[k].items,s.outfit[k]))outfit[k]=s.outfit[k];
@@ -299,28 +287,6 @@ function ambience(){
 }
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 
-/* ---------- animal band: each one plays its own part while the bee flies ---------- */
-const ANIMALS={
- frog:{name:'Frog',says:'Boom! Ribbit!',on:s=>s%4===0||s===14,play(s,t){
-  if(s%4===0)tone('sine',130,t,.003,.28,.8,.35);
-  if(s%8===4||s===14)for(let i=0;i<4;i++)tone('sawtooth',150+i*14,t+i*.028,.004,.03,.12)}},
- bird:{name:'Bird',says:'I sing back!',on:s=>s%2===0&&planted().some(f=>f.c===s),play(s,t,b){
-  const f=planted().filter(f=>f.c===s).sort((a,b)=>b.r-a.r)[0];if(!f)return;
-  const p=523.25*2**((12*Math.floor(f.r/5)+PENTA[f.r%5])/12);tone('sine',p*1.5,t+b/2,.008,.1,.11,1.35);tone('sine',p*2,t+b*.75,.008,.12,.1,1.2)}},
- bug:{name:'Ladybug',says:'Shaka shaka!',on:()=>true,play(s,t,b){shake(t,.06,.16);shake(t+b/2,.05,s%2?.26:.1)}},
- cat:{name:'Cat',says:'Clap! Meow!',on:s=>s%8===4||s===15,play(s,t){
-  if(s!==15){shake(t,.13,.5);shake(t+.018,.1,.3);tone('triangle',330,t,.001,.07,.25)}
-  else{tone('triangle',620,t,.05,.3,.16,.62);tone('sawtooth',620,t,.06,.22,.035,.62)}}},
- duck:{name:'Duck',says:'Quack quack!',on:s=>[2,6,7,10,14].includes(s),play(s,t){
-  tone('sawtooth',s===7?400:330,t,.006,.09,.13,.7);tone('square',s===7?800:660,t,.006,.06,.05,.7)}},
- snail:{name:'Snail',says:'Slow and low...',on:s=>s%8===0,play(s,t,b){
-  const p=s?98:130.81;tone('triangle',p,t,.12,b*5.5,.3);tone('sine',p/2,t,.12,b*5.5,.35)}},
-};
-const band=new Set();let met=false;
-function bandHop(step){
- for(const k of band)if(ANIMALS[k].on(step)){const b=$('an-'+k);b.classList.add('hit');clearTimeout(b.t);b.t=setTimeout(()=>b.classList.remove('hit'),150)}
-}
-
 function sing(f){
  f.sing=performance.now();
  if(calm)return;
@@ -342,12 +308,10 @@ function runBee(now){
  const src=bee.once==='target'?G.target:flowers;
  while(bee.next<t+.1&&!(bee.once&&bee.step>=COLS)){
   for(const f of src)if(f.c===bee.step&&f!==(drag&&drag.f))note(f,Math.max(bee.next,t));
-  if(!G)for(const k of band)ANIMALS[k].play(bee.step,Math.max(bee.next,t),b);
   bee.queue.push({s:bee.step,t:bee.next});bee.step=bee.once?bee.step+1:(bee.step+1)%COLS;bee.next+=b;
  }
  while(bee.queue.length&&bee.queue[0].t<=t){const q=bee.queue.shift();
   for(const f of src)if(f.c===q.s){bee.hit=q.t;if(bee.once==='target')G.ping[q.s]=now;else sing(f)}
-  if(!G)bandHop(q.s);
   if(bee.once==='check')judge(q.s)}
  let p=bee.step-(bee.next-t)/b;                 // fractional column
  if(bee.once){bee.x=p+.5;if(p>COLS+.1)passDone();return}
@@ -768,7 +732,7 @@ function setLevel(i){
 }
 function mode(game){
  for(const id of['gameTools','status'])$(id).hidden=!game;
- $('gardenTools').hidden=$('dress').hidden=$('band').hidden=game;document.querySelector('.sign').hidden=game;document.querySelector('.speed').hidden=game;
+ $('gardenTools').hidden=$('dress').hidden=game;document.querySelector('.sign').hidden=game;document.querySelector('.speed').hidden=game;
  bee.on=false;bee.once=null;bee.queue=[];bits=[];drag=cursor=hover=null;
  if(game){G={garden:flowers};COLS=5;bee.x=-.6;setLevel(Math.max(0,G.i??0))}
  else{flowers=G.garden;G=null;COLS=16;bee.x=1.2;for(const x of $('packets').children)x.hidden=false;choose('daisy');for(const f of flowers)f.y=null;refresh();resize()}
@@ -839,36 +803,6 @@ $('mix').onclick=()=>{
  [0,4,7].forEach((m,i)=>tone('sine',523.25*2**(m/12),ac.currentTime+i*.06,.004,.25,.2));fitted();
 };
 
-/* ---------- animals on the grass ---------- */
-const ART={
- frog:`<ellipse cx="13" cy="50" rx="11" ry="6" fill="#3d9a3f"/><ellipse cx="47" cy="50" rx="11" ry="6" fill="#3d9a3f"/><ellipse cx="30" cy="40" rx="21" ry="17" fill="#6cc24a"/><ellipse cx="30" cy="47" rx="13" ry="9" fill="#d9f0a8"/><circle cx="19" cy="21" r="8" fill="#6cc24a"/><circle cx="41" cy="21" r="8" fill="#6cc24a"/>
-  E(19,20,4.4)E(41,20,4.4)<path class="rest" d="M20 34q10 7 20 0" fill="none" stroke="#23491f" stroke-width="2.4" stroke-linecap="round"/><g class="sing"><ellipse cx="30" cy="36" rx="8" ry="6" fill="#23491f"/><circle cx="12" cy="37" r="6" fill="#a7e07e"/><circle cx="48" cy="37" r="6" fill="#a7e07e"/></g>`,
- bird:`<path d="M8 34 0 26l3 14z" fill="#2f7fc4"/><path d="M25 50v7M34 50v7" stroke="#e08a1e" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="29" cy="35" rx="21" ry="17" fill="#4ea6e8"/><ellipse cx="34" cy="41" rx="13" ry="10" fill="#e8f6ff"/><path d="M12 32q10-4 15 6-9 8-15-6z" fill="#2f7fc4"/><path d="M34 19q-2-9 5-11M37 20q2-7 8-7" stroke="#2f7fc4" stroke-width="3" fill="none" stroke-linecap="round"/>
-  E(39,30,3.6)<path class="rest" d="m48 31 10 3-10 4z" fill="#f7a81b"/><g class="sing"><path d="m47 31 11-5-6 8z" fill="#f7a81b"/><path d="m47 37 9 5-10-1z" fill="#e08a1e"/></g>`,
- bug:`<path d="M18 53v5M30 54v5M42 53v5" stroke="#2b2030" stroke-width="3" stroke-linecap="round"/><circle cx="44" cy="34" r="12" fill="#2b2030"/><path d="M46 23q1-9 8-9M41 23q-2-8 3-12" stroke="#2b2030" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M4 50a22 25 0 0 1 42 0q0 4-4 4H8q-4 0-4-4z" fill="#e63c3c"/><path d="M25 26v28" stroke="#2b2030" stroke-width="2.4"/><circle cx="15" cy="40" r="4" fill="#2b2030"/><circle cx="34" cy="37" r="3.6" fill="#2b2030"/><circle cx="18" cy="49" r="3" fill="#2b2030"/><circle cx="35" cy="48" r="3.6" fill="#2b2030"/>
-  <circle cx="49" cy="31" r="5" fill="#fff"/>E(50,31,3)<path class="rest" d="M47 40q3 2 5 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse class="sing" cx="50" cy="40.500" rx="3" ry="3.500" fill="#fff"/>`,
- cat:`<path d="M47 50q12 0 9-13-1-6 3-7" stroke="#e8923a" stroke-width="6" fill="none" stroke-linecap="round"/><ellipse cx="29" cy="47" rx="19" ry="11" fill="#f2a44c"/><path d="M12 20 11 4l13 8zM46 20 47 4 34 12z" fill="#f2a44c"/><path d="m15 14 0-5 5 4zM43 14l0-5-5 4z" fill="#ffc3b0"/><ellipse cx="29" cy="27" rx="20" ry="16.500" fill="#f2a44c"/><path d="M29 11v7M22 12l1 5M36 12l-1 5" stroke="#d47a22" stroke-width="2.800" stroke-linecap="round"/><ellipse cx="29" cy="33" rx="9" ry="6" fill="#fff0d9"/><path d="m27 29h4l-2 2.500z" fill="#d8566b"/><path d="M3 29l8 1M3 35l8-1M55 29l-8 1M55 35l-8-1" stroke="#a8601c" stroke-width="1.600" stroke-linecap="round"/>
-  E(20,25,3.4)E(38,25,3.4)<path class="rest" d="M25 34q2 2.500 4 0 2 2.500 4 0" stroke="#6b3410" stroke-width="1.900" fill="none" stroke-linecap="round"/><ellipse class="sing" cx="29" cy="35.500" rx="3.600" ry="3.800" fill="#6b3410"/><ellipse cx="20" cy="55" rx="6" ry="4" fill="#fff0d9"/><ellipse cx="37" cy="55" rx="6" ry="4" fill="#fff0d9"/>`,
- duck:`<path d="M24 53v5h5M34 53v5h5" stroke="#e8761e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 34q2 20 24 20 20 0 20-15 0-7-9-7-8 4-18 3-10-1-17-1z" fill="#ffd84d"/><path d="M14 41q9-4 18 1-5 9-13 6-5-2-5-7z" fill="#f0b524"/><circle cx="38" cy="21" r="13" fill="#ffd84d"/><path d="M36 8q-1-6 4-6M39 8q2-4 5-3" stroke="#f0b524" stroke-width="2.600" fill="none" stroke-linecap="round"/>
-  E(41,18,3.4)<path class="rest" d="M48 21q7 0 11 3-4 4-12 3z" fill="#f58220"/><g class="sing"><path d="M48 20q8-5 11-3-2 5-11 6z" fill="#f58220"/><path d="M47 25q8 1 10 5-6 2-11-2z" fill="#d9660f"/></g>`,
- snail:`<path d="M5 54q-2-5 6-6l28-1q4-14 10-16 8 0 7 9-2 14-14 14z" fill="#e9c08a"/><path d="M48 33l-3-11M53 33l3-11" stroke="#e9c08a" stroke-width="3" stroke-linecap="round"/><circle cx="45" cy="21" r="2.600" fill="#7a4a2a"/><circle cx="56" cy="21" r="2.600" fill="#7a4a2a"/><circle cx="24" cy="34" r="18" fill="#b777d6"/><path d="M24 34q4-5 7 0 2 8-7 9-11-1-11-10 1-12 13-12 13 2 13 14" stroke="#8447a8" stroke-width="3.600" fill="none" stroke-linecap="round"/>
-  E(50,37,2.8)<path class="rest" d="M49 43q3 2 5 0" stroke="#7a4a2a" stroke-width="1.900" fill="none" stroke-linecap="round"/><ellipse class="sing" cx="51" cy="44" rx="2.800" ry="3.200" fill="#7a4a2a"/>`,
-};
-const eye=(_,x,y,r)=>`<g class="on"><circle cx="${x}" cy="${y}" r="${r}" fill="#2b2030"/><circle cx="${+x+r*.3}" cy="${y-r*.35}" r="${r*.34}" fill="#fff"/></g><path class="off" d="M${x-r} ${y}q${r} ${r*1.1} ${r*2} 0" stroke="#2b2030" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
-function speak(b,t){const q=b.querySelector('span');q.textContent=t;b.classList.add('talk');clearTimeout(b.q);b.q=setTimeout(()=>b.classList.remove('talk'),1900)}
-for(const k in ANIMALS){
- const b=document.createElement('button');b.id='an-'+k;b.setAttribute('aria-label',ANIMALS[k].name+' plays along');
- b.innerHTML=`<svg viewBox="0 0 60 60" aria-hidden="true">${ART[k].replace(/E\(([\d.]+),([\d.]+),([\d.]+)\)/g,(m,x,y,r)=>eye(m,+x,+y,+r))}</svg><span aria-hidden="true"></span>`;
- b.onclick=()=>{
-  audio();met=true;
-  if(band.delete(k))speak(b,'Zzz...');
-  else{band.add(k);speak(b,ANIMALS[k].says);if(!bee.on)ANIMALS[k].play(k==='cat'||k==='frog'?4:k==='duck'?6:0,ac.currentTime,.5);b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),220)}
-  b.setAttribute('aria-pressed',band.has(k));save();
- };
- $('band').append(b);
-}
-function showBand(){for(const k in ANIMALS)$('an-'+k).setAttribute('aria-pressed',band.has(k))}
-
 /* ---------- songbook and song gifts ---------- */
 function replaceGarden(list){
  const old=flowers;flowers=list.map(([c,r,k])=>make(c,r,k,c*45));changed();
@@ -896,7 +830,7 @@ $('keep').onsubmit=e=>{
 };
 function giftLink(){
  const q=new URLSearchParams({song:pack(flowers),speed:$('speed').value});
- if(band.size)q.set('band',[...band].join('.'));if(weather!=='clear')q.set('sky',weather);if(isNight)q.set('night','1');
+ if(weather!=='clear')q.set('sky',weather);if(isNight)q.set('night','1');
  const n=$('note').value.trim();if(n)q.set('note',n);
  $('link').value=location.href.split('#')[0]+'#'+q;
 }
@@ -914,7 +848,7 @@ $('copy').onclick=async()=>{
 let parcel=null;
 function checkGift(){
  const q=new URLSearchParams(location.hash.slice(1)),fs=unpack(q.get('song'));if(!fs)return;
- parcel={fs,b:Math.max(70,Math.min(190,+q.get('speed')||115)),band:(q.get('band')||'').split('.').filter(k=>Object.hasOwn(ANIMALS,k)),sky:Object.hasOwn(WEATHER,q.get('sky')||'')?q.get('sky'):'clear',night:q.get('night')==='1'};
+ parcel={fs,b:Math.max(70,Math.min(190,+q.get('speed')||115)),sky:Object.hasOwn(WEATHER,q.get('sky')||'')?q.get('sky'):'clear',night:q.get('night')==='1'};
  $('giftNote').textContent=(q.get('note')||'I made you a song!').slice(0,160);
  for(const d of document.querySelectorAll('dialog[open]'))d.close();
  $('gift').showModal();
@@ -925,13 +859,13 @@ $('gift').addEventListener('close',()=>{
  if(!parcel)return;const g=parcel;parcel=null;history.replaceState(null,'',location.href.split('#')[0]);
  if(G)mode(false);
  keepSong('My garden before the gift',flowers);
- $('speed').value=g.b;band.clear();g.band.forEach(k=>band.add(k));weather=g.sky;isNight=g.night;
- replaceGarden(g.fs);keepSong('A gift for me',flowers,g.b);save();showBand();labelNight();startBee();
+ $('speed').value=g.b;weather=g.sky;isNight=g.night;
+ replaceGarden(g.fs);keepSong('A gift for me',flowers,g.b);save();labelNight();startBee();
 });
 addEventListener('hashchange',checkGift);
 
-load();labelNight();showBand();checkGift();
-if(!met)setTimeout(()=>{if(!met)speak($('an-frog'),'Tap us to play along!')},2600);resize();new ResizeObserver(resize).observe($('stage'));new ResizeObserver(resize).observe(document.querySelector('header'));bee.x=1.2;
+load();labelNight();checkGift();
+resize();new ResizeObserver(resize).observe($('stage'));new ResizeObserver(resize).observe(document.querySelector('header'));bee.x=1.2;
 requestAnimationFrame(frame);
 </script>
 </body>
