@@ -667,6 +667,9 @@ function frame(now){
   if(tool!=='pick'&&!at(spot.c,spot.r)&&!locked(spot.c)&&!(G&&bee.once==='check')){cx.save();cx.globalAlpha=.5;cx.translate(x,y);head(cx,tool,R,{sleep:isNight});cx.restore()}
   if(cursor){cx.strokeStyle='#fff';cx.lineWidth=4;cx.beginPath();cx.arc(x,y,R*1.35,0,TAU);cx.stroke();cx.strokeStyle='#1b6fd0';cx.lineWidth=2;cx.stroke()}
  }
+ if(drag&&drag.last&&drag.k!=='pick'&&!document.querySelector('.ghost')){ // brush tip
+  cx.save();cx.globalAlpha=.9;cx.translate(drag.last.x,drag.last.y);cx.shadowColor='#0005';cx.shadowBlur=R*.5;cx.shadowOffsetY=R*.25;head(cx,drag.k,R*1.15,{sing:.6});cx.restore();
+ }
  weatherFront(now);if(G)drawMarks(now);drawBits();drawBee(now);if($('wardrobe').open)drawMirror(now);
 }
 
@@ -678,7 +681,7 @@ function pick(f){flowers=flowers.filter(x=>x!==f);audio();tone('sine',520,ac.cur
  if(!calm)for(let i=0;i<11;i++){const a=i/11*TAU;bits.push({t:'petal',x:colX(f.c),y:rowY(f.r),vx:Math.cos(a)*2.4,vy:Math.sin(a)*2.4-1,a,life:.9,c:KINDS[f.k].petal})}
  changed();say('Flower picked')}
 const pos=e=>{const b=cv.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}};
-// Dragging leaves plants behind: every grid point the plant passes over gets one
+// Dragging is a paintbrush: the chosen plant is the paint, and it covers whatever it passes over
 function sweep(p){
  if(!drag.last&&Math.hypot(p.x-drag.p.x,p.y-drag.p.y)<10)return;
  const a=drag.last||drag.p,n=Math.max(1,Math.ceil(Math.hypot(p.x-a.x,p.y-a.y)/5));   // fill in fast moves
@@ -691,19 +694,23 @@ function cross(x,y){
  if(G){                                            // the game has one plant per spot
   if(bee.once==='check'||y>H||y<G.y)return;
   const here=flowers.find(f=>f.c===q.c);
-  if(!here){if(Math.abs(dx)<.35)tapGame(q.c,q.r,drag.p)}
-  else if(here===drag.f&&q.r!==here.r){here.r=q.r;note(here);sing(here);touched(q.c)}
+  if(here&&(locked(q.c)||here.k===drag.k&&here.r===q.r)||here!==drag.f&&Math.abs(dx)>.35)return;
+  if(here&&here.k===drag.k){here.r=q.r;drag.f=here;note(here);sing(here);touched(q.c)}
+  else tapGame(q.c,q.r,drag.p);
   return;
  }
  // stay clear of cell corners so a slanted drag doesn't leave a staircase
- if(Math.hypot(dx,(y-rowY(q.r))/(rowY(0)-rowY(1)))<.6)plant(q.c,q.r,drag.k);
+ if(Math.hypot(dx,(y-rowY(q.r))/(rowY(0)-rowY(1)))>.6)return;
+ const old=at(q.c,q.r);if(old&&old.k===drag.k)return;
+ if(old)flowers=flowers.filter(f=>f!==old);
+ plant(q.c,q.r,drag.k);
 }
 cv.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button)return;cursor=null;const p=pos(e),f=hit(p.x,p.y);
  document.activeElement===$('name')&&$('name').blur();
  if(tool==='pick'){if(f)pick(f);drag={k:'pick',p}}
  else if(G){const q=cell(p.x,p.y);tapGame(q.c,q.r,p)}
- else if(f){audio();note(f);sing(f);drag={k:f.k,p}}
+ else if(f){audio();note(f);sing(f);drag={k:tool,p}}
  else{const q=cell(p.x,p.y);plant(q.c,q.r);drag={k:tool,p}}
  cv.setPointerCapture(e.pointerId);
 });
