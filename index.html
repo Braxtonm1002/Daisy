@@ -28,6 +28,8 @@ footer{background:var(--soil);padding:10px 14px calc(12px + env(safe-area-inset-
 .packets{display:flex;gap:7px}
 .packet{width:70px;background:var(--paper);border-radius:4px 4px 7px 7px;padding:4px 0 5px;font-size:14px;line-height:1.1;position:relative;transition:transform .15s}
 .packet::before{content:"";position:absolute;inset:0 0 auto;height:6px;border-radius:4px 4px 0 0;background:repeating-linear-gradient(90deg,var(--c) 0 5px,transparent 5px 9px)}
+.ghost{position:fixed;left:0;top:0;width:72px;height:72px;pointer-events:none;opacity:.85;z-index:5}
+.packet{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .packet canvas{display:block;margin:5px auto 0;width:48px;height:48px}
 .packet[aria-pressed=true]{background:var(--yolk);transform:translateY(-7px)}
 .bee{display:flex;gap:16px;align-items:center}
@@ -362,7 +364,7 @@ function runBee(now){
  if(bee.next<t-.2&&!(bee.once&&bee.step>=COLS))bee.next=t+.05;               // tab was asleep
  const src=bee.once==='target'?G.target:flowers;
  while(bee.next<t+.1&&!(bee.once&&bee.step>=COLS)){
-  for(const f of src)if(f.c===bee.step&&f!==(drag&&drag.f))note(f,Math.max(bee.next,t));
+  for(const f of src)if(f.c===bee.step&&!(G&&drag&&f===drag.f))note(f,Math.max(bee.next,t));
   bee.queue.push({s:bee.step,t:bee.next});bee.step=bee.once?bee.step+1:(bee.step+1)%COLS;bee.next+=b;
  }
  while(bee.queue.length&&bee.queue[0].t<=t){const q=bee.queue.shift();
@@ -676,23 +678,39 @@ function pick(f){flowers=flowers.filter(x=>x!==f);audio();tone('sine',520,ac.cur
  if(!calm)for(let i=0;i<11;i++){const a=i/11*TAU;bits.push({t:'petal',x:colX(f.c),y:rowY(f.r),vx:Math.cos(a)*2.4,vy:Math.sin(a)*2.4-1,a,life:.9,c:KINDS[f.k].petal})}
  changed();say('Flower picked')}
 const pos=e=>{const b=cv.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}};
+// Dragging leaves plants behind: every grid point the plant passes over gets one
+function sweep(p){
+ if(!drag.last&&Math.hypot(p.x-drag.p.x,p.y-drag.p.y)<10)return;
+ const a=drag.last||drag.p,n=Math.max(1,Math.ceil(Math.hypot(p.x-a.x,p.y-a.y)/5));   // fill in fast moves
+ for(let i=1;i<=n;i++)cross(a.x+(p.x-a.x)*i/n,a.y+(p.y-a.y)*i/n);
+ drag.last=p;
+}
+function cross(x,y){
+ if(drag.k==='pick'){const f=hit(x,y);if(f)pick(f);return}
+ const q=cell(x,y),dx=(x-colX(q.c))/(W/COLS);
+ if(G){                                            // the game has one plant per spot
+  if(bee.once==='check'||y>H||y<G.y)return;
+  const here=flowers.find(f=>f.c===q.c);
+  if(!here){if(Math.abs(dx)<.35)tapGame(q.c,q.r,drag.p)}
+  else if(here===drag.f&&q.r!==here.r){here.r=q.r;note(here);sing(here);touched(q.c)}
+  return;
+ }
+ // stay clear of cell corners so a slanted drag doesn't leave a staircase
+ if(Math.hypot(dx,(y-rowY(q.r))/(rowY(0)-rowY(1)))<.6)plant(q.c,q.r,drag.k);
+}
 cv.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button)return;cursor=null;const p=pos(e),f=hit(p.x,p.y);
  document.activeElement===$('name')&&$('name').blur();
- if(tool==='pick'){if(f)pick(f);drag={pick:true}}
+ if(tool==='pick'){if(f)pick(f);drag={k:'pick',p}}
  else if(G){const q=cell(p.x,p.y);tapGame(q.c,q.r,p)}
- else if(f){audio();note(f);sing(f);drag={f,p}}
- else{const q=cell(p.x,p.y),n=plant(q.c,q.r);drag=n?{f:n,p}:null}
+ else if(f){audio();note(f);sing(f);drag={k:f.k,p}}
+ else{const q=cell(p.x,p.y);plant(q.c,q.r);drag={k:tool,p}}
  cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove',e=>{
  if(!e.isPrimary)return;const p=pos(e);hover=e.pointerType==='touch'?null:p;
  if(!drag)return;
- if(drag.pick){const f=hit(p.x,p.y);if(f)pick(f);return}
- if(!drag.moved&&Math.hypot(p.x-drag.p.x,p.y-drag.p.y)<10)return;drag.moved=true;
- const q=cell(p.x,p.y),f=drag.f;
- if(G){if(bee.once==='check')return;q.c=f.c;q.r=snap(q.r,f.k);if(q.r!==f.r){f.r=q.r;note(f);sing(f);touched(f.c)}return}
- if((q.c!==f.c||q.r!==f.r)&&!at(q.c,q.r)){f.c=q.c;f.r=q.r;note(f);sing(f);changed()}
+ sweep(p);
 });
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>{if(e.isPrimary)drag=null});
 cv.addEventListener('pointerleave',()=>hover=null);
@@ -741,7 +759,22 @@ for(const k of[...KEYS,'pick']){
  }else head(g,k,k==='daisy'||k==='sunny'?52:56,{});
  b.className='packet';b.style.setProperty('--c',k==='pick'?'#a5653a':FAMILIES[familyOf(k)].c);b.setAttribute('aria-pressed',k===tool);
  b.append(c,k==='pick'?'Pick':KINDS[k].name);
- b.onclick=()=>{choose(k);if(k!=='pick'){audio();note({k,r:snap(5,k)})}};b.dataset.k=k;
+ let from=null,ghost=null;
+ const drop=()=>{if(ghost){ghost.remove();ghost=null;drag=null;b.dragged=true;setTimeout(()=>b.dragged=false)}from=null};
+ b.addEventListener('pointerdown',e=>{if(e.isPrimary&&!e.button){from={x:e.clientX,y:e.clientY};b.setPointerCapture(e.pointerId)}});
+ b.addEventListener('pointermove',e=>{
+  if(!from||!e.isPrimary)return;
+  if(!ghost){
+   if(Math.hypot(e.clientX-from.x,e.clientY-from.y)<10)return;
+   choose(k);audio();
+   ghost=document.createElement('canvas');ghost.className='ghost';ghost.width=ghost.height=144;ghost.getContext('2d').drawImage(c,0,0);document.body.append(ghost);
+  }
+  ghost.style.transform=`translate(${e.clientX-36}px,${e.clientY-36}px)`;
+  const p=pos(e);if(p.x<0||p.x>W||p.y<0||p.y>H){drag=null;return}
+  if(!drag){drag={k,p,last:p};cross(p.x,p.y);if(drag)drag.last=p}else sweep(p);
+ });
+ b.addEventListener('pointerup',drop);b.addEventListener('pointercancel',drop);
+ b.onclick=()=>{if(b.dragged)return;choose(k);if(k!=='pick'){audio();note({k,r:snap(5,k)})}};b.dataset.k=k;
  $('packets').append(b);
 }
 function resize(){
@@ -784,10 +817,10 @@ function win(){
 function touched(c){if(G.marks[c])G.marks[c].old=true;refresh()}
 function tapGame(c,r,p){
  audio();const f=flowers.find(f=>f.c===c);
- if(f&&(locked(c)||bee.once==='check'||f.k===tool&&f.r===r)){note(f);sing(f);if(p&&!locked(c)&&!bee.once)drag={f,p};return}
+ if(f&&(locked(c)||bee.once==='check'||f.k===tool&&f.r===r)){note(f);sing(f);if(p&&!locked(c)&&!bee.once)drag={k:tool,f,p};return}
  if(bee.once==='check')return;
  if(f)flowers=flowers.filter(x=>x!==f);
- const n=make(c,snap(r),tool);flowers.push(n);note(n);sing(n);touched(c);if(p)drag={f:n,p};
+ const n=make(c,snap(r),tool);flowers.push(n);note(n);sing(n);touched(c);if(p)drag={k:tool,f:n,p,last:drag&&drag.last};
  say(`${KINDS[tool].name} planted in spot ${c+1}`);
 }
 function refresh(){
